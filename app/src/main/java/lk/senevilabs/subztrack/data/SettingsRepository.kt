@@ -2,6 +2,7 @@ package lk.senevilabs.subztrack.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import lk.senevilabs.subztrack.data.model.Currencies
 import lk.senevilabs.subztrack.data.model.UserSettings
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,8 +24,12 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         )
     }
 
-    /** Stored, but it changes nothing until a dark palette exists. */
-    val theme: Flow<String> = store.data.map { it[Theme] ?: "System Default" }
+    // Not part of UserSettings, and so not of backups: both belong to this phone.
+    val reminders: Flow<Boolean> = store.data.map { it[RemindersOn] ?: false }
+
+    /** The last due date the user has been reminded about. */
+    val remindedThrough: Flow<LocalDate?> =
+        store.data.map { prefs -> prefs[RemindedThrough]?.let(LocalDate::ofEpochDay) }
 
     suspend fun save(settings: UserSettings) {
         store.edit {
@@ -49,14 +55,19 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[Budget] = cents }
     }
 
-    suspend fun setTheme(theme: String) {
-        store.edit { it[Theme] = theme }
+    suspend fun setReminders(enabled: Boolean) {
+        store.edit { it[RemindersOn] = enabled }
+    }
+
+    suspend fun setRemindedThrough(date: LocalDate) {
+        store.edit { it[RemindedThrough] = date.toEpochDay() }
     }
 
     private companion object {
         val Name = stringPreferencesKey("name")
         val Currency = stringPreferencesKey("currency")
         val Budget = longPreferencesKey("budget_cents")
-        val Theme = stringPreferencesKey("theme")
+        val RemindersOn = booleanPreferencesKey("reminders")
+        val RemindedThrough = longPreferencesKey("reminded_through")
     }
 }

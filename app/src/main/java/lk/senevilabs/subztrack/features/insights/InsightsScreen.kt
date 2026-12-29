@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,9 +59,6 @@ fun InsightsScreen(
         item {
             AppTopBar(
                 title = "Insights",
-                navigationIcon = Icons.Default.Menu,
-                navigationContentDescription = "Menu",
-                onNavigationClick = { /* No drawer yet. */ },
                 onProfileClick = onOpenProfile,
             )
         }

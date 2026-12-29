@@ -207,7 +207,7 @@ fun AppNavHost(
                 onNameChange = viewModel::setName,
                 onCurrencyChange = viewModel::setCurrency,
                 onBudgetChange = viewModel::setBudget,
-                onThemeChange = viewModel::setTheme,
+                onRemindersChange = viewModel::setReminders,
                 onExport = viewModel::export,
                 onImport = viewModel::import,
                 onClear = viewModel::clear,

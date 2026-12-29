@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +52,6 @@ fun LoansScreen(
         item {
             AppTopBar(
                 title = "Loans",
-                navigationIcon = Icons.Default.Menu,
-                navigationContentDescription = "Menu",
-                onNavigationClick = { /* No drawer yet. */ },
                 onProfileClick = onOpenProfile,
             )
         }

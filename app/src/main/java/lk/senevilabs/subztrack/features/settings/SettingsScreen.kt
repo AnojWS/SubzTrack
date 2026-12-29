@@ -1,13 +1,15 @@
 package lk.senevilabs.subztrack.features.settings
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,28 +17,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import lk.senevilabs.subztrack.BuildConfig
 import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.UserSettings
@@ -53,7 +61,7 @@ import lk.senevilabs.subztrack.ui.theme.GhostBorder
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
 import java.time.LocalDate
 
-private enum class OpenDialog { NAME, CURRENCY, BUDGET, IMPORT, CLEAR }
+private enum class OpenDialog { NAME, CURRENCY, BUDGET, IMPORT, CLEAR, PRIVACY }
 
 @Composable
 fun SettingsScreen(
@@ -61,7 +69,7 @@ fun SettingsScreen(
     onNameChange: (String) -> Unit,
     onCurrencyChange: (String) -> Unit,
     onBudgetChange: (Long) -> Unit,
-    onThemeChange: (String) -> Unit,
+    onRemindersChange: (Boolean) -> Unit,
     onExport: (Uri) -> Unit,
     onImport: (Uri) -> Unit,
     onClear: () -> Unit,
@@ -136,7 +144,21 @@ fun SettingsScreen(
         }
 
         item { SettingsSectionLabel("APP") }
-        item { SettingsCard { AppSection(state.theme, onThemeChange) } }
+        item {
+            SettingsCard {
+                RemindersRow(state.reminders, onRemindersChange)
+                SettingsDivider()
+                ActionRow("Privacy", "What the app does with your data") { dialog = OpenDialog.PRIVACY }
+                SettingsDivider()
+                SettingsRow(title = "Version Information") {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
 
         item {
             SectionLabel(
@@ -196,6 +218,13 @@ fun SettingsScreen(
             confirmLabel = "Delete",
             onConfirm = onClear,
             onDismiss = close,
+        )
+        OpenDialog.PRIVACY -> AlertDialog(
+            onDismissRequest = close,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            title = { Text("Privacy") },
+            text = { Text(PrivacyText, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = close) { Text("Close") } },
         )
     }
 }
@@ -262,84 +291,60 @@ private fun SettingsRow(
     }
 }
 
-private val Themes = listOf("System Default", "Light", "Dark")
-
+/** Off, on, or on but silenced by the phone, which only the phone's settings can undo. */
 @Composable
-private fun AppSection(selectedTheme: String, onThemeChange: (String) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 20.dp),
-    ) {
-        Text(
-            text = "Theme",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+private fun RemindersRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    fun isAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    var allowed by remember { mutableStateOf(isAllowed()) }
+    LifecycleResumeEffect(Unit) {
+        allowed = isAllowed()
+        onPauseOrDispose { }
+    }
+    val askPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { allowed = isAllowed() }
 
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Themes.forEach { theme ->
-                ThemeOption(
-                    label = theme,
-                    selected = theme == selectedTheme,
-                    onClick = { onThemeChange(theme) },
-                    modifier = Modifier.weight(1f),
-                )
+    val onClick = {
+        when {
+            !enabled -> {
+                onChange(true)
+                if (!allowed && Build.VERSION.SDK_INT >= 33) {
+                    askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
+            allowed -> onChange(false)
+            else -> context.openNotificationSettings()
         }
     }
-
-    SettingsDivider()
-
-    SettingsRow(title = "Version Information") {
-        Text(
-            text = "v${BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun ThemeOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .border(
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else GhostBorder,
-                ),
-                shape = MaterialTheme.shapes.small,
-            )
-            .selectable(selected = selected, onClick = onClick),
+    SettingsRow(
+        title = "Payment reminders",
+        subtitle = if (enabled && !allowed) {
+            "Blocked. Tap to allow notifications."
+        } else {
+            "The day before a renewal or loan payment"
+        },
+        onClick = onClick,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            minLines = 2, // keeps the three options the same height
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-        )
+        Switch(checked = enabled && allowed, onCheckedChange = { onClick() })
     }
 }
+
+private fun Context.openNotificationSettings() {
+    val intent = if (Build.VERSION.SDK_INT >= 26) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    }
+    startActivity(intent)
+}
+
+private const val PrivacyText =
+    "SubzTrack has no accounts, no ads and no tracking, and it cannot access the internet.\n\n" +
+        "What you enter is stored only on this device. It leaves the device only if you export " +
+        "a file or move your apps to a new phone.\n\n" +
+        "Use Delete all data, or uninstall the app, to remove your subscriptions and loans.\n\n" +
+        "Loan figures are estimates. Your lender's figures are the ones that count."
 
 @Preview(showBackground = true)
 @Composable
@@ -347,7 +352,7 @@ private fun PreviewSettings() {
     SubzTrackTheme {
         SettingsScreen(
             state = SettingsUiState(UserSettings(name = "Sam", budgetCents = 15000)),
-            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onThemeChange = {},
+            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onRemindersChange = {},
             onExport = {}, onImport = {}, onClear = {}, onBack = {},
         )
     }

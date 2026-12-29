@@ -19,12 +19,13 @@ import lk.senevilabs.subztrack.data.BackupRepository
 import lk.senevilabs.subztrack.data.SettingsRepository
 import lk.senevilabs.subztrack.data.model.Backup
 import lk.senevilabs.subztrack.data.model.UserSettings
+import lk.senevilabs.subztrack.reminders.Reminders
 import java.io.IOException
 import javax.inject.Inject
 
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
-    val theme: String = "System Default",
+    val reminders: Boolean = false,
     /** The outcome of the last export, import or clear. */
     val message: String? = null,
 )
@@ -36,17 +37,18 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: SettingsRepository,
     private val backups: BackupRepository,
+    private val reminders: Reminders,
 ) : ViewModel() {
     private val message = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(repository.settings, repository.theme, message, ::SettingsUiState)
+        combine(repository.settings, repository.reminders, message, ::SettingsUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setName(name: String) = launch { repository.setName(name) }
     fun setCurrency(currency: String) = launch { repository.setCurrency(currency) }
     fun setBudget(cents: Long) = launch { repository.setBudget(cents) }
-    fun setTheme(theme: String) = launch { repository.setTheme(theme) }
+    fun setReminders(enabled: Boolean) = launch { reminders.setEnabled(enabled) }
 
     fun export(uri: Uri) = report("Could not save the file.") {
         val json = backups.create().toJson()

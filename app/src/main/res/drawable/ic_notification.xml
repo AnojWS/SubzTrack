@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A renewal loop around a tick. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+        <path
+            android:pathData="M75.67,57.82A22,22 0 1 1 65,34.95"
+            android:strokeWidth="6.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path android:fillColor="#FFFFFF" android:pathData="M74.5,40.45L69.5,27.15L60.5,42.75z" />
+        <path
+            android:pathData="M44.5,55L51.5,62L64,48.5"
+            android:strokeWidth="6.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
