@@ -1,7 +1,6 @@
 package lk.senevilabs.subztrack.features.calendar
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,19 +13,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.data.model.BillingCycle
+import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.Charge
+import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.Subscription
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ScreenHeader
@@ -34,18 +46,28 @@ import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.ServiceAvatar
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
+import lk.senevilabs.subztrack.ui.components.color
+import lk.senevilabs.subztrack.ui.components.fullLabel
+import lk.senevilabs.subztrack.ui.components.label
+import lk.senevilabs.subztrack.ui.components.shortLabel
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun CalendarScreen(
+    state: CalendarUiState,
+    onSelectDay: (LocalDate) -> Unit,
+    onChangeMonth: (Long) -> Unit,
+    onOpenCharge: (Charge) -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
-                title = "Subscriptions",
+                title = "Calendar",
                 navigationIcon = Icons.Default.Menu,
                 navigationContentDescription = "Menu",
                 onNavigationClick = { /* No drawer yet. */ },
@@ -53,56 +75,98 @@ fun CalendarScreen(
             )
         }
         item {
-            ScreenHeader(
-                title = "October 2023",
-                subtitle = "3 renewals scheduled this month",
-            )
+            val count = state.monthCharges.size
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ScreenHeader(
+                    title = state.month.format(DateTimeFormatter.ofPattern("LLLL yyyy")),
+                    subtitle = if (count == 1) "1 payment this month" else "$count payments this month",
+                    modifier = Modifier.weight(1f),
+                )
+                MonthButton(isNext = false) { onChangeMonth(-1) }
+                MonthButton(isNext = true) { onChangeMonth(1) }
+            }
         }
-        item { CalendarGrid() }
+        item { MonthGrid(state, onSelectDay) }
         item {
             Spacer(Modifier.height(32.dp))
-            ScheduleSection()
+            DayHeader(state)
         }
-        item {
-            Spacer(Modifier.height(32.dp))
-            UpcomingSection()
+        if (state.selectedCharges.isEmpty()) {
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Nothing due on this day.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        items(state.selectedCharges) { charge ->
+            Spacer(Modifier.height(Dimens.ItemGap))
+            ChargeCard(charge, onClick = { onOpenCharge(charge) })
+        }
+        if (state.upcoming.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(32.dp))
+                SectionLabel("NEXT 7 DAYS")
+            }
+            items(state.upcoming) { charge ->
+                Spacer(Modifier.height(Dimens.ItemGap))
+                ChargeCard(charge, onClick = { onOpenCharge(charge) }, showDate = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthButton(isNext: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (isNext) {
+                Icons.AutoMirrored.Filled.KeyboardArrowRight
+            } else {
+                Icons.AutoMirrored.Filled.KeyboardArrowLeft
+            },
+            contentDescription = if (isNext) "Next month" else "Previous month",
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
 private val DaysOfWeek = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 
 @Composable
-private fun CalendarGrid(modifier: Modifier = Modifier) {
-    SurfaceCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(Dimens.SectionGap),
-    ) {
+private fun MonthGrid(state: CalendarUiState, onSelectDay: (LocalDate) -> Unit) {
+    val month = state.month
+    val blanks = List<LocalDate?>(month.atDay(1).dayOfWeek.value - 1) { null }
+    val cells = blanks + (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val marked = state.markedDays
+
+    SurfaceCard(contentPadding = PaddingValues(Dimens.ItemGap)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             DaysOfWeek.forEach { day ->
-                SectionLabel(
-                    text = day,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
+                SectionLabel(text = day, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        october2023Days.chunked(DaysOfWeek.size).forEach { week ->
+        Spacer(Modifier.height(8.dp))
+        cells.chunked(DaysOfWeek.size).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { day ->
+                DaysOfWeek.indices.forEach { index ->
+                    val day = week.getOrNull(index)
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
                             .padding(2.dp),
-                        contentAlignment = Alignment.Center,
                     ) {
-                        // Trailing days of the next month stay blank, matching the mockup.
-                        if (day.isCurrentMonth || day.dayOfMonth in 25..31) {
-                            CalendarCell(day)
+                        if (day != null) {
+                            DayCell(
+                                day = day,
+                                isSelected = day == state.selected,
+                                isToday = day == state.today,
+                                hasCharge = day.dayOfMonth in marked,
+                                onClick = { onSelectDay(day) },
+                            )
                         }
                     }
                 }
@@ -112,158 +176,115 @@ private fun CalendarGrid(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CalendarCell(day: CalendarDay, modifier: Modifier = Modifier) {
-    val selectedModifier = if (day.isSelected) {
-        Modifier
-            .shadow(
-                elevation = 16.dp,
-                shape = CircleShape,
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-            )
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-    } else {
-        Modifier.clip(CircleShape)
-    }
-
-    Box(
-        modifier = modifier
+private fun DayCell(
+    day: LocalDate,
+    isSelected: Boolean,
+    isToday: Boolean,
+    hasCharge: Boolean,
+    onClick: () -> Unit,
+) {
+    val description = day.fullLabel() + if (hasCharge) ", payment due" else ""
+    Column(
+        modifier = Modifier
             .fillMaxSize()
-            .then(selectedModifier)
-            .clickable { /* Day selection is not wired up yet. */ },
-        contentAlignment = Alignment.Center,
+            .clip(CircleShape)
+            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .selectable(selected = isSelected, onClick = onClick)
+            .semantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = day.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = when {
-                    day.isSelected -> MaterialTheme.colorScheme.onPrimary
-                    !day.isCurrentMonth -> MaterialTheme.colorScheme.outlineVariant
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
-            // Reserved either way so the day number does not shift vertically.
-            Box(
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .then(
-                        if (day.hasRenewal && !day.isSelected) {
-                            Modifier.background(MaterialTheme.colorScheme.primary)
-                        } else {
-                            Modifier
-                        }
-                    ),
-            )
-        }
+        Text(
+            text = day.dayOfMonth.toString(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.onPrimary
+                isToday -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+        )
+        // Reserved either way so the day number does not shift vertically.
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        !hasCharge -> Color.Transparent
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                ),
+        )
     }
 }
 
 @Composable
-private fun ScheduleSection(modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column {
+private fun DayHeader(state: CalendarUiState) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = if (state.selected == state.today) "Today" else state.selected.fullLabel(),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Column(horizontalAlignment = Alignment.End) {
+            state.selectedCharges.groupBy { it.currency }.forEach { (currency, charges) ->
                 Text(
-                    text = "Today's Schedule",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Thursday, October 12",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = Money.format(charges.sumOf { it.amountCents }, currency),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Text(
-                text = "$%.2f".format(todaysSchedule.sumOf { it.price }),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        todaysSchedule.forEach { sub ->
-            Spacer(Modifier.height(Dimens.ItemGap))
-            ScheduleItemCard(sub)
         }
     }
 }
 
 @Composable
-private fun ScheduleItemCard(sub: ScheduledSub, modifier: Modifier = Modifier) {
-    SurfaceCard(modifier = modifier) {
+private fun ChargeCard(charge: Charge, onClick: () -> Unit, showDate: Boolean = false) {
+    val (detail, color) = when (val source = charge.source) {
+        is Charge.Source.Sub ->
+            source.subscription.plan.ifBlank { source.subscription.category.label } to
+                (source.subscription.colorArgb?.let { Color(it) } ?: source.subscription.category.color)
+        is Charge.Source.Repayment -> "Loan payment" to MaterialTheme.colorScheme.primary
+    }
+    SurfaceCard(onClick = onClick) {
         MediaRow(
-            title = sub.name,
-            subtitle = sub.plan,
-            leading = { ServiceAvatar(name = sub.name, color = sub.color) },
+            title = charge.name,
+            subtitle = detail,
+            leading = { ServiceAvatar(name = charge.name, color = color) },
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "$%.2f".format(sub.price),
+                        text = Money.format(charge.amountCents, charge.currency),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = sub.status,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    if (showDate) {
+                        Spacer(Modifier.height(4.dp))
+                        SectionLabel(charge.date.shortLabel())
+                    }
                 }
             },
         )
     }
 }
 
-@Composable
-private fun UpcomingSection(modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        SectionLabel("COMING UP TOMORROW")
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        // A lower surface tier marks this as inactive — no dividers, no outlines.
-        SurfaceCard(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            MediaRow(
-                title = "Adobe Creative Cloud",
-                titleStyle = MaterialTheme.typography.bodyMedium,
-                titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                leading = {
-                    ServiceAvatar(
-                        name = "Adobe Creative Cloud",
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                trailing = {
-                    Text(
-                        text = "$54.99",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-        }
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun PreviewCalendar() {
+    val today = LocalDate.of(2026, 10, 12)
+    val netflix = Subscription(
+        1, "Netflix", "Premium 4K Plan", 1999, "USD", BillingCycle.MONTHLY, today, Category.ENTERTAINMENT,
+    )
     SubzTrackTheme {
-        CalendarScreen(onOpenProfile = {})
+        CalendarScreen(
+            state = calendarState(listOf(netflix), emptyList(), today, today),
+            onSelectDay = {}, onChangeMonth = {}, onOpenCharge = {}, onOpenProfile = {},
+        )
     }
 }

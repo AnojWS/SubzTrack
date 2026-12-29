@@ -14,30 +14,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.data.model.BillingCycle
+import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.Subscription
+import lk.senevilabs.subztrack.data.model.UserSettings
 import lk.senevilabs.subztrack.ui.components.AppTopBar
+import lk.senevilabs.subztrack.ui.components.ChipRow
+import lk.senevilabs.subztrack.ui.components.EmptyState
 import lk.senevilabs.subztrack.ui.components.IconTile
 import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ScreenHeader
@@ -46,9 +45,14 @@ import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 @Composable
 fun InsightsScreen(
+    state: InsightsUiState,
+    onCurrencyChange: (String) -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -63,192 +67,67 @@ fun InsightsScreen(
             )
         }
         item {
-            ScreenHeader(
-                title = "Spending Insights",
-                subtitle = "Analyze your subscriptions and optimize your budget.",
-            )
+            ScreenHeader(title = "Spending Insights", subtitle = "Where your money goes each month.")
         }
-        item { MonthlySpendHistoryCard() }
-        item {
-            Spacer(Modifier.height(Dimens.SectionGap))
-            OptimizationCard()
-            Spacer(Modifier.height(Dimens.SectionGap))
+        if (state.isLoading) return@ScreenScaffold
+        if (state.currencies.isEmpty()) {
+            item {
+                EmptyState(
+                    title = "Nothing to show yet",
+                    message = "Add a subscription or a loan and your spending will appear here.",
+                )
+            }
+            return@ScreenScaffold
         }
-        item { SummaryBanner() }
-        item {
-            Spacer(Modifier.height(Dimens.SectionGap))
-            SpendBreakdownCard()
-            Spacer(Modifier.height(Dimens.SectionGap))
+        if (state.currencies.size > 1) {
+            item {
+                ChipRow(state.currencies, state.currency, { it }, onCurrencyChange)
+                Spacer(Modifier.height(Dimens.ItemGap))
+            }
         }
-        item { RecentInsightsSection() }
-    }
-}
-
-@Composable
-private fun MonthlySpendHistoryCard(modifier: Modifier = Modifier) {
-    SurfaceCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(Dimens.SectionGap),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(
-                text = "Monthly Spend\nHistory",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Box(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
+        item { SummaryBanner(state) }
+        if (state.slices.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Dimens.SectionGap))
+                BreakdownCard(state)
+            }
+        }
+        if (state.history.any { it.cents > 0 }) {
+            item {
+                Spacer(Modifier.height(Dimens.SectionGap))
+                HistoryCard(state)
+            }
+        }
+        if (state.insights.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Dimens.SectionGap))
                 Text(
-                    text = "Last 6\nMonths",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "Worth Knowing",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
-
-        Spacer(Modifier.height(60.dp)) // Reserved for the chart, still a static mock.
-
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Box(
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "$428.50",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            listOf("OCT", "NOV", "DEC", "JAN", "FEB").forEach { month ->
-                Text(
-                    text = month,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = "MAR",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        items(state.insights) { insight ->
+            Spacer(Modifier.height(Dimens.ItemGap))
+            InsightCard(insight)
         }
     }
 }
 
 @Composable
-private fun OptimizationCard(modifier: Modifier = Modifier) {
+private fun SummaryBanner(state: InsightsUiState) {
     SurfaceCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(Dimens.SectionGap),
-    ) {
-        IconTile(
-            icon = Icons.Default.Info,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            background = MaterialTheme.colorScheme.secondaryContainer,
-        )
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        Text(
-            text = "Top Optimization Opportunity",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = buildAnnotatedString {
-                append("Consider switching ")
-                withStyle(
-                    SpanStyle(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                ) {
-                    append("Adobe Creative Cloud")
-                }
-                append("\nto an Annual Plan to save ")
-                withStyle(
-                    SpanStyle(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                ) {
-                    append("$120.00/year")
-                }
-                append(".")
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Learn More",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SummaryBanner(modifier: Modifier = Modifier) {
-    SurfaceCard(
-        modifier = modifier,
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(Dimens.SectionGap),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.ItemGap),
         ) {
-            SummaryStat(label = "TOTAL MONTHLY", value = "$428.50", modifier = Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .height(40.dp)
-                    .width(1.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
-            )
-            SummaryStat(
-                label = "SUBSCRIPTIONS",
-                value = "14",
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = Dimens.SectionGap),
-            )
+            SummaryStat("TOTAL MONTHLY", Money.format(state.monthlyCents, state.currency), Modifier.weight(3f))
+            SummaryStat("SUBSCRIPTIONS", state.subscriptionCount.toString(), Modifier.weight(2f))
         }
     }
 }
@@ -264,184 +143,162 @@ private fun SummaryStat(label: String, value: String, modifier: Modifier = Modif
         Spacer(Modifier.height(4.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
 @Composable
-private fun SpendBreakdownCard(modifier: Modifier = Modifier) {
-    val track = MaterialTheme.colorScheme.surfaceContainerLow
-
-    SurfaceCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(Dimens.SectionGap),
-    ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(240.dp)
-                .padding(Dimens.ItemGap),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 24.dp.toPx()
-                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-
-                drawArc(
-                    color = track,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = stroke,
-                )
-
-                var startAngle = -90f
-                spendBreakdown.forEach { slice ->
-                    val sweep = 360f * slice.share
-                    drawArc(
-                        color = slice.color,
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = stroke,
-                    )
-                    startAngle += sweep
-                }
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                SectionLabel("MARCH")
-                Text(
-                    text = "$428",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(Dimens.SectionGap))
-
+private fun BreakdownCard(state: InsightsUiState) {
+    SurfaceCard(contentPadding = PaddingValues(Dimens.SectionGap)) {
         Text(
-            text = "Spend Breakdown by Category",
+            text = "Monthly Spend by Category",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        spendBreakdown.forEachIndexed { index, slice ->
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(220.dp)
+                .padding(Dimens.SectionGap),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Flat ends: rounded ones overlap their neighbours and hide small slices.
+                val stroke = Stroke(width = 24.dp.toPx())
+                var startAngle = -90f
+                state.slices.forEach { slice ->
+                    val sweep = 360f * slice.share
+                    drawArc(slice.color, startAngle, sweep, useCenter = false, style = stroke)
+                    startAngle += sweep
+                }
+            }
+            Text(
+                text = Money.format(state.monthlyCents, state.currency),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        state.slices.forEachIndexed { index, slice ->
             if (index > 0) Spacer(Modifier.height(8.dp))
-            BreakdownItem(slice)
+            BreakdownItem(slice, state.currency)
         }
     }
 }
 
 @Composable
-private fun BreakdownItem(slice: CategorySlice, modifier: Modifier = Modifier) {
+private fun BreakdownItem(slice: CategorySlice, currency: String) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(horizontal = Dimens.ItemGap, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(slice.color),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = slice.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(slice.color),
+        )
+        Spacer(Modifier.width(12.dp))
         Text(
-            text = "${(slice.share * 100).toInt()}%",
+            text = slice.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${Money.format(slice.cents, currency)} • ${(slice.share * 100).roundToInt()}%",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
+private val BarAreaHeight = 120.dp
+
 @Composable
-private fun RecentInsightsSection(modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
+private fun HistoryCard(state: InsightsUiState) {
+    val highest = state.history.maxOf { it.cents }
+
+    SurfaceCard(contentPadding = PaddingValues(Dimens.SectionGap)) {
+        Text(
+            text = "Last 6 Months",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Highest: ${Money.format(highest, state.currency)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Dimens.ItemGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Text(
-                text = "Recent Insights",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            SectionLabel("VIEW ALL", color = MaterialTheme.colorScheme.primary)
+            state.history.forEachIndexed { index, month ->
+                val isCurrent = index == state.history.lastIndex
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(maxOf(2.dp, BarAreaHeight * (month.cents.toDouble() / highest).toFloat()))
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(
+                                if (isCurrent) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                }
+                            ),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SectionLabel(month.month.format(DateTimeFormatter.ofPattern("LLL")).uppercase())
+                }
+            }
         }
-
         Spacer(Modifier.height(Dimens.ItemGap))
-
-        InsightListItem(
-            title = "Netflix Price Increase",
-            description = "Your monthly plan increased by $2.00 starting Mar 15.",
-            icon = Icons.Default.Warning,
-            iconColor = MaterialTheme.colorScheme.error,
-            iconBackground = MaterialTheme.colorScheme.errorContainer,
-        )
-
-        Spacer(Modifier.height(Dimens.ItemGap))
-
-        InsightListItem(
-            title = "Subscription Cancelled",
-            description = "Hulu Basic was successfully removed.\nSavings: $7.99/mo.",
-            icon = Icons.Default.CheckCircle,
-            iconColor = MaterialTheme.colorScheme.primary,
-            iconBackground = MaterialTheme.colorScheme.secondaryContainer,
+        Text(
+            text = "Renewals so far at today's prices, plus the loan payments you marked as paid.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun InsightListItem(
-    title: String,
-    description: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconColor: Color,
-    iconBackground: Color,
-    modifier: Modifier = Modifier,
-) {
-    SurfaceCard(
-        modifier = modifier,
-        onClick = { /* Insight detail is not built yet. */ },
-        shape = MaterialTheme.shapes.medium,
-    ) {
+private fun InsightCard(insight: Insight) {
+    SurfaceCard(shape = MaterialTheme.shapes.medium) {
         MediaRow(
-            title = title,
-            subtitle = description,
+            title = insight.title,
+            subtitle = insight.text,
             leading = {
-                IconTile(
-                    icon = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    background = iconBackground,
-                )
+                if (insight.isWarning) {
+                    IconTile(
+                        icon = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        background = MaterialTheme.colorScheme.errorContainer,
+                    )
+                } else {
+                    IconTile(
+                        icon = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        background = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                }
             },
-            trailing = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            },
+            trailing = {},
         )
     }
 }
@@ -449,7 +306,16 @@ private fun InsightListItem(
 @Preview(showBackground = true)
 @Composable
 private fun PreviewInsights() {
+    val netflix = Subscription(
+        1, "Netflix", "", 1999, "USD", BillingCycle.MONTHLY, LocalDate.of(2026, 8, 12), Category.ENTERTAINMENT,
+    )
     SubzTrackTheme {
-        InsightsScreen(onOpenProfile = {})
+        InsightsScreen(
+            state = insightsState(
+                listOf(netflix, netflix.copy(id = 2, name = "Adobe", category = Category.SOFTWARE)),
+                emptyList(), UserSettings(), null, LocalDate.of(2026, 10, 20),
+            ),
+            onCurrencyChange = {}, onOpenProfile = {},
+        )
     }
 }

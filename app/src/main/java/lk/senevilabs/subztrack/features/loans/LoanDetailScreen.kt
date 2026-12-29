@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
+import lk.senevilabs.subztrack.ui.components.TextInputDialog
 import lk.senevilabs.subztrack.ui.components.durationLabel
 import lk.senevilabs.subztrack.ui.components.fullLabel
 import lk.senevilabs.subztrack.ui.components.label
@@ -117,12 +117,17 @@ fun LoanDetailScreen(
     }
 
     if (addingExtra) {
-        ExtraPaymentDialog(
-            onDismiss = { addingExtra = false },
-            onConfirm = {
+        TextInputDialog(
+            title = "Extra payment",
+            placeholder = "0.00",
+            confirmLabel = "Add",
+            keyboardType = KeyboardType.Decimal,
+            isValid = { (Money.parseCents(it) ?: 0) > 0 },
+            onConfirm = { input ->
                 addingExtra = false
-                onAddExtraPayment(it)
+                Money.parseCents(input)?.let(onAddExtraPayment)
             },
+            onDismiss = { addingExtra = false },
         )
     }
 }
@@ -284,31 +289,6 @@ private fun PaymentRow(payment: LoanPayment, currency: String, onDelete: () -> U
             }
         }
     }
-}
-
-@Composable
-private fun ExtraPaymentDialog(onDismiss: () -> Unit, onConfirm: (Long) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
-    val cents = Money.parseCents(input)?.takeIf { it > 0 }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        title = { Text("Extra payment") },
-        text = {
-            FilledTextField(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = "0.00",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { cents?.let(onConfirm) }, enabled = cents != null) { Text("Add") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Preview(showBackground = true)

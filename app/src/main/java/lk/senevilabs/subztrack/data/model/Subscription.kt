@@ -1,7 +1,13 @@
+@file:UseSerializers(LocalDateSerializer::class)
+
 package lk.senevilabs.subztrack.data.model
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.time.LocalDate
 
+/** Field names are part of the backup format, so do not rename them. */
+@Serializable
 data class Subscription(
     val id: Long = 0,
     val name: String,

@@ -26,11 +26,13 @@ import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
 import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.Subscription
+import lk.senevilabs.subztrack.data.model.UserSettings
 import lk.senevilabs.subztrack.ui.components.AddFab
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.ChipRow
 import lk.senevilabs.subztrack.ui.components.EmptyState
 import lk.senevilabs.subztrack.ui.components.MediaRow
+import lk.senevilabs.subztrack.ui.components.ProgressMeter
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.ServiceAvatar
@@ -76,7 +78,7 @@ fun DashboardScreen(
         if (state.totals.isNotEmpty()) {
             item {
                 Spacer(Modifier.height(Dimens.SectionGap))
-                TotalSpendCard(state.totals, onOpenLoans)
+                TotalSpendCard(state.totals, state.budgetCents, onOpenLoans)
             }
         }
         item {
@@ -121,6 +123,7 @@ fun DashboardScreen(
 @Composable
 private fun TotalSpendCard(
     totals: List<CurrencyTotal>,
+    budgetCents: Long?,
     onOpenLoans: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -154,6 +157,11 @@ private fun TotalSpendCard(
             )
         }
 
+        if (budgetCents != null) {
+            Spacer(Modifier.height(Dimens.SectionGap))
+            BudgetMeter(main.totalCents, budgetCents, main.currency)
+        }
+
         Spacer(Modifier.height(Dimens.SectionGap))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,6 +169,27 @@ private fun TotalSpendCard(
             SpendPart("LOANS", totals.map { it.currency to it.loanCents }, Modifier.weight(1f), onOpenLoans)
         }
     }
+}
+
+@Composable
+private fun BudgetMeter(spentCents: Long, budgetCents: Long, currency: String) {
+    val left = budgetCents - spentCents
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        SectionLabel("BUDGET ${Money.format(budgetCents, currency)}")
+        SectionLabel(
+            text = if (left >= 0) {
+                "${Money.format(left, currency)} LEFT"
+            } else {
+                "${Money.format(-left, currency)} OVER"
+            },
+            color = if (left >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    ProgressMeter((spentCents.toDouble() / budgetCents).toFloat())
 }
 
 @Composable
@@ -253,7 +282,7 @@ private fun PreviewDashboard() {
         DashboardScreen(
             state = dashboardState(
                 listOf(netflix, netflix.copy(id = 2, name = "Adobe", category = Category.SOFTWARE)),
-                emptyList(), null, today,
+                emptyList(), UserSettings(budgetCents = 5000), null, today,
             ),
             onFilterChange = {}, onAddSubscription = {}, onOpenSubscription = {},
             onOpenLoans = {}, onOpenProfile = {},

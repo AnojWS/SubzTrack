@@ -1,5 +1,9 @@
+@file:UseSerializers(LocalDateSerializer::class)
+
 package lk.senevilabs.subztrack.data.model
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -15,7 +19,10 @@ enum class LoanType { HOME, VEHICLE, EDUCATION, PERSONAL, INSTALLMENT, OTHER }
  * [principalCents] is the balance when tracking starts, so a half-paid loan can be added
  * with what is left. [paymentCents] is stored instead of derived because the lender's own
  * figure often differs slightly from [LoanMath.monthlyPayment].
+ *
+ * Field names are part of the backup format, so do not rename them.
  */
+@Serializable
 data class Loan(
     val id: Long = 0,
     val name: String,
@@ -43,15 +50,29 @@ data class Loan(
                 (balance + interest - payment.amountCents).coerceAtLeast(0)
             }
 
+    val nextPaymentCents: Long get() = installment(balanceCents)
+
     /**
-     * What the next regular payment should be. The last one shrinks to what is left, and
-     * absorbs the few cents that a lender's own rounding can leave behind.
+     * What a regular payment should be at a given balance. The last one shrinks to what is
+     * left, and absorbs the few cents that a lender's own rounding can leave behind.
      */
-    val nextPaymentCents: Long
-        get() {
-            val due = balanceCents + LoanMath.monthlyInterest(balanceCents, annualRateBps)
-            return if (due - paymentCents <= termMonths) due else paymentCents
+    private fun installment(balance: Long): Long {
+        val due = balance + LoanMath.monthlyInterest(balance, annualRateBps)
+        return if (due - paymentCents <= termMonths) due else paymentCents
+    }
+
+    /** Every regular payment still to come, up to and including [until]. */
+    fun duePayments(until: LocalDate): List<Pair<LocalDate, Long>> = buildList {
+        var balance = balanceCents
+        var month = payments.count { !it.isExtra }.toLong()
+        while (balance > 0) {
+            val date = firstPaymentDate.plusMonths(month++)
+            if (date.isAfter(until)) break
+            val amount = installment(balance)
+            add(date to amount)
+            balance += LoanMath.monthlyInterest(balance, annualRateBps) - amount
         }
+    }
 
     val isPaidOff: Boolean get() = balanceCents == 0L
 
@@ -62,8 +83,14 @@ data class Loan(
         } else {
             firstPaymentDate.plusMonths(payments.count { !it.isExtra }.toLong())
         }
+
+    companion object {
+        const val MaxTermMonths = 600
+        const val MaxRateBps = 100_000
+    }
 }
 
+@Serializable
 data class LoanPayment(
     val id: Long = 0,
     val loanId: Long,

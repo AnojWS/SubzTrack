@@ -15,7 +15,9 @@ class LoanRepository @Inject constructor(private val dao: LoanDao) {
     val loans: Flow<List<Loan>> = dao.observeAll().map { rows -> rows.map { it.toModel() } }
 
     /** Inserts when the id is 0, otherwise updates. Recorded payments are left alone. */
-    suspend fun save(loan: Loan) = dao.upsert(loan.toEntity())
+    suspend fun save(loan: Loan) {
+        dao.upsert(loan.toEntity())
+    }
 
     suspend fun delete(id: Long) = dao.delete(id)
 

@@ -25,12 +25,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import lk.senevilabs.subztrack.data.model.Charge
 import lk.senevilabs.subztrack.features.add_subscription.AddSubscriptionScreen
 import lk.senevilabs.subztrack.features.add_subscription.AddSubscriptionViewModel
 import lk.senevilabs.subztrack.features.calendar.CalendarScreen
+import lk.senevilabs.subztrack.features.calendar.CalendarViewModel
 import lk.senevilabs.subztrack.features.dashboard.DashboardScreen
 import lk.senevilabs.subztrack.features.dashboard.DashboardViewModel
 import lk.senevilabs.subztrack.features.insights.InsightsScreen
+import lk.senevilabs.subztrack.features.insights.InsightsViewModel
 import lk.senevilabs.subztrack.features.loans.LoanDetailScreen
 import lk.senevilabs.subztrack.features.loans.LoanDetailViewModel
 import lk.senevilabs.subztrack.features.loans.LoanFormScreen
@@ -38,6 +41,7 @@ import lk.senevilabs.subztrack.features.loans.LoanFormViewModel
 import lk.senevilabs.subztrack.features.loans.LoansScreen
 import lk.senevilabs.subztrack.features.loans.LoansViewModel
 import lk.senevilabs.subztrack.features.settings.SettingsScreen
+import lk.senevilabs.subztrack.features.settings.SettingsViewModel
 
 /**
  * The only Scaffold in the app. It owns the window insets and the bottom bar; screens
@@ -169,13 +173,46 @@ fun AppNavHost(
             )
         }
         composable(Destination.CALENDAR.route) {
-            CalendarScreen(onOpenProfile = openSettings)
+            val viewModel = hiltViewModel<CalendarViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            CalendarScreen(
+                state = state,
+                onSelectDay = viewModel::selectDay,
+                onChangeMonth = viewModel::changeMonth,
+                onOpenCharge = {
+                    navController.navigateOnce(
+                        when (val source = it.source) {
+                            is Charge.Source.Sub -> ItemRoutes.editSubscription(source.subscription.id)
+                            is Charge.Source.Repayment -> ItemRoutes.loan(source.loan.id)
+                        }
+                    )
+                },
+                onOpenProfile = openSettings,
+            )
         }
         composable(Destination.INSIGHTS.route) {
-            InsightsScreen(onOpenProfile = openSettings)
+            val viewModel = hiltViewModel<InsightsViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            InsightsScreen(
+                state = state,
+                onCurrencyChange = viewModel::setCurrency,
+                onOpenProfile = openSettings,
+            )
         }
         composable(Destination.SETTINGS.route) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            val viewModel = hiltViewModel<SettingsViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            SettingsScreen(
+                state = state,
+                onNameChange = viewModel::setName,
+                onCurrencyChange = viewModel::setCurrency,
+                onBudgetChange = viewModel::setBudget,
+                onThemeChange = viewModel::setTheme,
+                onExport = viewModel::export,
+                onImport = viewModel::import,
+                onClear = viewModel::clear,
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }
@@ -201,6 +238,14 @@ private fun SubscriptionForm(onLeave: () -> Unit, onOpenProfile: () -> Unit) {
  * restoreState preserve each tab's scroll position across switches.
  */
 private fun NavHostController.switchTab(destination: Destination) {
+    // The start tab is always at the bottom of the stack. Navigating to it would restore
+    // whatever was last open above it, such as Settings, so pop back to it instead.
+    if (destination == Destination.START) {
+        popBackStack(destination.route, inclusive = false, saveState = true)
+        return
+    }
+    // Tapping the current tab from one of its own screens returns to the tab's first screen.
+    if (popBackStack(destination.route, inclusive = false)) return
     navigate(destination.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

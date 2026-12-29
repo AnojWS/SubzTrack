@@ -13,12 +13,17 @@ interface LoanDao {
     @Query("SELECT * FROM loans ORDER BY name COLLATE NOCASE, id")
     fun observeAll(): Flow<List<LoanWithPayments>>
 
+    /** The new row's id, or -1 when an existing loan was updated. */
     // Not @Insert(REPLACE): replacing the row would cascade and wipe its payments.
     @Upsert
-    suspend fun upsert(loan: LoanEntity)
+    suspend fun upsert(loan: LoanEntity): Long
 
     @Query("DELETE FROM loans WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** Payments go with their loans. */
+    @Query("DELETE FROM loans")
+    suspend fun deleteAll()
 
     @Insert
     suspend fun addPayment(payment: LoanPaymentEntity)

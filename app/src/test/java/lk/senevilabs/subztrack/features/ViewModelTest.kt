@@ -11,12 +11,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import lk.senevilabs.subztrack.data.LoanRepository
+import lk.senevilabs.subztrack.data.SettingsRepository
 import lk.senevilabs.subztrack.data.SubscriptionRepository
 import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
 import lk.senevilabs.subztrack.data.model.Loan
 import lk.senevilabs.subztrack.data.model.LoanType
 import lk.senevilabs.subztrack.data.model.Subscription
+import lk.senevilabs.subztrack.data.model.UserSettings
 import lk.senevilabs.subztrack.features.add_subscription.AddSubscriptionViewModel
 import lk.senevilabs.subztrack.features.dashboard.CurrencyTotal
 import lk.senevilabs.subztrack.features.dashboard.DashboardViewModel
@@ -40,6 +42,8 @@ class ViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val subscriptions = SubscriptionRepository(FakeSubscriptionDao())
     private val loans = LoanRepository(FakeLoanDao())
+    private val settings = SettingsRepository(FakeSettingsStore())
+    private val usd = UserSettings(currency = "USD")
     private val today = LocalDate.of(2026, 10, 10)
 
     private val netflix = Subscription(
@@ -62,7 +66,7 @@ class ViewModelTest {
     fun `dashboard adds loans to spend and keeps currencies apart`() {
         val state = dashboardState(
             listOf(netflix, netflix.copy(id = 2, currency = "LKR", amountCents = 50_000)),
-            listOf(car), null, today,
+            listOf(car), usd, null, today,
         )
         assertEquals(
             listOf(CurrencyTotal("USD", 1999, 38_160), CurrencyTotal("LKR", 50_000, 0)),
@@ -78,21 +82,21 @@ class ViewModelTest {
                 netflix.copy(id = 2, firstBillingDate = LocalDate.of(2026, 1, 9)),
                 netflix.copy(id = 3),
             ),
-            emptyList(), null, today,
+            emptyList(), usd, null, today,
         )
         assertEquals(listOf(3L, 2L, 1L), state.subscriptions.map { it.id })
     }
 
     @Test
     fun `dashboard drops a filter whose category is gone`() {
-        val state = dashboardState(listOf(netflix), emptyList(), Category.SOFTWARE, today)
+        val state = dashboardState(listOf(netflix), emptyList(), usd, Category.SOFTWARE, today)
         assertNull(state.filter)
         assertEquals(1, state.subscriptions.size)
     }
 
     @Test
     fun `dashboard view model reacts to saves and filters`() = test {
-        val viewModel = DashboardViewModel(subscriptions, loans)
+        val viewModel = DashboardViewModel(subscriptions, loans, settings)
         backgroundScope.launch { viewModel.uiState.collect {} }
         subscriptions.save(netflix)
         subscriptions.save(netflix.copy(name = "Adobe", category = Category.SOFTWARE))
@@ -100,11 +104,39 @@ class ViewModelTest {
         assertEquals(listOf("Adobe"), viewModel.uiState.value.subscriptions.map { it.name })
     }
 
+    @Test
+    fun `dashboard shows the budget only in the profile currency`() {
+        fun budget(currency: String) = dashboardState(
+            listOf(netflix), emptyList(), UserSettings(currency = currency, budgetCents = 5_000), null, today,
+        ).budgetCents
+        assertEquals(5_000L, budget("USD"))
+        assertNull(budget("LKR"))
+    }
+
+    // Settings
+
+    @Test
+    fun `changing the currency clears the budget but keeping it does not`() = test {
+        settings.setCurrency("USD")
+        settings.setBudget(15_000)
+        settings.setCurrency("USD")
+        assertEquals(15_000L, settings.settings.first().budgetCents)
+        settings.setCurrency("LKR")
+        assertEquals(UserSettings(currency = "LKR"), settings.settings.first())
+    }
+
+    @Test
+    fun `new items start in the profile currency`() = test {
+        settings.setCurrency("LKR")
+        assertEquals("LKR", AddSubscriptionViewModel(SavedStateHandle(), subscriptions, settings).uiState.value.currency)
+        assertEquals("LKR", LoanFormViewModel(SavedStateHandle(), loans, settings).uiState.value.currency)
+    }
+
     // Subscription form
 
     @Test
     fun `subscription form rejects a blank name and bad amounts`() = test {
-        val viewModel = AddSubscriptionViewModel(SavedStateHandle(), subscriptions)
+        val viewModel = AddSubscriptionViewModel(SavedStateHandle(), subscriptions, settings)
         viewModel.update { copy(name = " ", amount = "5") }
         viewModel.save()
         listOf("", "0", "-1", "abc").forEach {
@@ -117,7 +149,7 @@ class ViewModelTest {
 
     @Test
     fun `subscription form saves once even when tapped twice`() = test {
-        val viewModel = AddSubscriptionViewModel(SavedStateHandle(), subscriptions)
+        val viewModel = AddSubscriptionViewModel(SavedStateHandle(), subscriptions, settings)
         viewModel.update { copy(name = " Netflix ", amount = "19.99", currency = "USD") }
         viewModel.save()
         viewModel.save()
@@ -130,7 +162,7 @@ class ViewModelTest {
     @Test
     fun `editing a subscription changes only what was edited`() = test {
         subscriptions.save(netflix.copy(colorArgb = 7, isActive = false))
-        val viewModel = AddSubscriptionViewModel(SavedStateHandle(mapOf("id" to 1L)), subscriptions)
+        val viewModel = AddSubscriptionViewModel(SavedStateHandle(mapOf("id" to 1L)), subscriptions, settings)
         viewModel.update { copy(amount = "25") }
         viewModel.save()
         assertEquals(
@@ -142,7 +174,7 @@ class ViewModelTest {
     @Test
     fun `subscription can be deleted`() = test {
         subscriptions.save(netflix)
-        AddSubscriptionViewModel(SavedStateHandle(mapOf("id" to 1L)), subscriptions).delete()
+        AddSubscriptionViewModel(SavedStateHandle(mapOf("id" to 1L)), subscriptions, settings).delete()
         assertTrue(subscriptions.subscriptions.first().isEmpty())
     }
 
@@ -172,7 +204,7 @@ class ViewModelTest {
     fun `editing a loan keeps its payments`() = test {
         loans.save(car)
         LoanDetailViewModel(SavedStateHandle(mapOf("id" to 1L)), loans).addExtraPayment(5_000)
-        val viewModel = LoanFormViewModel(SavedStateHandle(mapOf("id" to 1L)), loans)
+        val viewModel = LoanFormViewModel(SavedStateHandle(mapOf("id" to 1L)), loans, settings)
         viewModel.update { copy(name = "Van") }
         viewModel.save()
         val saved = loans.loans.first().single()

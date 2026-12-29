@@ -1,5 +1,8 @@
 package lk.senevilabs.subztrack.features
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import lk.senevilabs.subztrack.data.local.LoanDao
@@ -18,16 +21,25 @@ class FakeSubscriptionDao : SubscriptionDao {
         list.filterNot { it.id == id } + subscription.copy(id = id)
     }
     override suspend fun delete(id: Long) = rows.update { list -> list.filterNot { it.id == id } }
+    override suspend fun deleteAll() {
+        rows.value = emptyList()
+    }
 }
 
 class FakeLoanDao : LoanDao {
     val rows = MutableStateFlow(emptyList<LoanWithPayments>())
     private var nextPaymentId = 1L
     override fun observeAll() = rows
-    override suspend fun upsert(loan: LoanEntity) = rows.update { list ->
-        val id = loan.id.takeIf { it != 0L } ?: ((list.maxOfOrNull { it.loan.id } ?: 0) + 1)
-        val payments = list.find { it.loan.id == id }?.payments.orEmpty()
-        list.filterNot { it.loan.id == id } + LoanWithPayments(loan.copy(id = id), payments)
+    override suspend fun upsert(loan: LoanEntity): Long {
+        val id = loan.id.takeIf { it != 0L } ?: ((rows.value.maxOfOrNull { it.loan.id } ?: 0) + 1)
+        rows.update { list ->
+            val payments = list.find { it.loan.id == id }?.payments.orEmpty()
+            list.filterNot { it.loan.id == id } + LoanWithPayments(loan.copy(id = id), payments)
+        }
+        return id
+    }
+    override suspend fun deleteAll() {
+        rows.value = emptyList()
     }
     override suspend fun delete(id: Long) = rows.update { list -> list.filterNot { it.loan.id == id } }
     override suspend fun addPayment(payment: LoanPaymentEntity) {
@@ -39,4 +51,10 @@ class FakeLoanDao : LoanDao {
     override suspend fun deletePayment(id: Long) = rows.update { list ->
         list.map { row -> row.copy(payments = row.payments.filterNot { it.id == id }) }
     }
+}
+
+class FakeSettingsStore : DataStore<Preferences> {
+    override val data = MutableStateFlow(emptyPreferences())
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        transform(data.value).also { data.value = it }
 }

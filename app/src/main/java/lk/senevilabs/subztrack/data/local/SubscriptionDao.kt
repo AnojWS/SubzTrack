@@ -15,4 +15,7 @@ interface SubscriptionDao {
 
     @Query("DELETE FROM subscriptions WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM subscriptions")
+    suspend fun deleteAll()
 }

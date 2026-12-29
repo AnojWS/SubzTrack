@@ -11,16 +11,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import lk.senevilabs.subztrack.data.LoanRepository
-import lk.senevilabs.subztrack.data.model.Currencies
+import lk.senevilabs.subztrack.data.SettingsRepository
 import lk.senevilabs.subztrack.data.model.Loan
 import lk.senevilabs.subztrack.data.model.LoanMath
 import lk.senevilabs.subztrack.data.model.LoanType
 import lk.senevilabs.subztrack.data.model.Money
 import java.time.LocalDate
 import javax.inject.Inject
-
-private const val MaxTermMonths = 600
-private const val MaxRateBps = 100_000L
 
 data class LoanFormUiState(
     val id: Long = 0,
@@ -45,8 +42,8 @@ data class LoanFormUiState(
 
     // A percentage with two decimals is a whole number of basis points, just like cents.
     private val rateBps: Int?
-        get() = if (rate.isBlank()) 0 else Money.parseCents(rate)?.takeIf { it <= MaxRateBps }?.toInt()
-    private val termMonths: Int? get() = term.trim().toIntOrNull()?.takeIf { it in 1..MaxTermMonths }
+        get() = if (rate.isBlank()) 0 else Money.parseCents(rate)?.takeIf { it <= Loan.MaxRateBps }?.toInt()
+    private val termMonths: Int? get() = term.trim().toIntOrNull()?.takeIf { it in 1..Loan.MaxTermMonths }
 
     /** The standard installment for what has been entered so far. */
     val calculatedPaymentCents: Long?
@@ -61,7 +58,7 @@ data class LoanFormUiState(
     val amountError: String? get() = if (principalCents == null) "Enter an amount such as 5000" else null
     val rateError: String? get() = if (rateBps == null) "Enter a yearly rate such as 12.5" else null
     val termError: String?
-        get() = if (termMonths == null) "Enter the months left, from 1 to $MaxTermMonths" else null
+        get() = if (termMonths == null) "Enter the months left, from 1 to ${Loan.MaxTermMonths}" else null
     val paymentError: String?
         get() {
             if (payment.isBlank()) return null
@@ -111,22 +108,21 @@ fun Loan.toForm() = LoanFormUiState(
 class LoanFormViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repository: LoanRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
     private val id: Long = savedState["id"] ?: 0L
     private var isSaving = false
 
-    private val _uiState = MutableStateFlow(LoanFormUiState(id = id, currency = Currencies.forDevice()))
+    private val _uiState = MutableStateFlow(LoanFormUiState(id = id))
     val uiState: StateFlow<LoanFormUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val existing = repository.loans.first()
             if (id != 0L) {
-                existing.find { it.id == id }?.let { _uiState.value = it.toForm() }
+                repository.loans.first().find { it.id == id }?.let { _uiState.value = it.toForm() }
             } else {
-                existing.maxByOrNull { it.id }?.let { last ->
-                    _uiState.update { it.copy(currency = last.currency) }
-                }
+                val currency = settings.settings.first().currency
+                _uiState.update { it.copy(currency = currency) }
             }
         }
     }

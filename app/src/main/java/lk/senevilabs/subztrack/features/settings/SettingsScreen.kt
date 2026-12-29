@@ -1,7 +1,9 @@
 package lk.senevilabs.subztrack.features.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,18 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,27 +32,52 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.BuildConfig
+import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.UserSettings
 import lk.senevilabs.subztrack.ui.components.AppTopBar
-import lk.senevilabs.subztrack.ui.components.GhostButton
-import lk.senevilabs.subztrack.ui.components.MediaRow
+import lk.senevilabs.subztrack.ui.components.ConfirmDialog
+import lk.senevilabs.subztrack.ui.components.CurrencyDialog
 import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
+import lk.senevilabs.subztrack.ui.components.TextInputDialog
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.GhostBorder
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
+import java.time.LocalDate
+
+private enum class OpenDialog { NAME, CURRENCY, BUDGET, IMPORT, CLEAR }
 
 @Composable
 fun SettingsScreen(
+    state: SettingsUiState,
+    onNameChange: (String) -> Unit,
+    onCurrencyChange: (String) -> Unit,
+    onBudgetChange: (Long) -> Unit,
+    onThemeChange: (String) -> Unit,
+    onExport: (Uri) -> Unit,
+    onImport: (Uri) -> Unit,
+    onClear: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var dialog by rememberSaveable { mutableStateOf<OpenDialog?>(null) }
+    val close = { dialog = null }
+    val exportFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { it?.let(onExport) }
+    // Some file managers do not recognise JSON, so accept anything and check the contents.
+    val importFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { it?.let(onImport) }
+
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
@@ -67,34 +90,124 @@ fun SettingsScreen(
         }
         item {
             ScreenHeader(
-                title = "Settings",
-                subtitle = "Manage your account and preferences.",
+                title = state.settings.name.ifBlank { "Settings" },
+                subtitle = "Everything stays on this device. No account needed.",
             )
         }
 
-        item { SettingsSectionLabel("ACCOUNT") }
-        item { SettingsCard { AccountSection() } }
+        item { SettingsSectionLabel("PROFILE") }
+        item {
+            SettingsCard {
+                ActionRow("Name", state.settings.name.ifBlank { "Not set" }) { dialog = OpenDialog.NAME }
+                SettingsDivider()
+                ActionRow("Main currency", state.settings.currency) { dialog = OpenDialog.CURRENCY }
+                SettingsDivider()
+                ActionRow(
+                    title = "Monthly budget",
+                    subtitle = if (state.settings.budgetCents > 0) {
+                        Money.format(state.settings.budgetCents, state.settings.currency)
+                    } else {
+                        "Not set"
+                    },
+                ) { dialog = OpenDialog.BUDGET }
+            }
+        }
 
-        item { SettingsSectionLabel("PREFERENCES") }
-        item { SettingsCard { PreferencesSection() } }
+        item { SettingsSectionLabel("DATA") }
+        item {
+            SettingsCard {
+                ActionRow("Export", "Save a copy of everything to a file") {
+                    exportFile.launch("subztrack-${LocalDate.now()}.json")
+                }
+                SettingsDivider()
+                ActionRow("Import", "Restore from an exported file") { dialog = OpenDialog.IMPORT }
+                SettingsDivider()
+                ActionRow("Delete all data", "Subscriptions, loans and payments") {
+                    dialog = OpenDialog.CLEAR
+                }
+                if (state.message != null) {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
 
         item { SettingsSectionLabel("APP") }
-        item { SettingsCard { AppSection() } }
+        item { SettingsCard { AppSection(state.theme, onThemeChange) } }
 
-        item {
-            Spacer(Modifier.height(32.dp))
-            GhostButton(text = "Log Out", onClick = { /* Sign-out is not built yet. */ })
-            Spacer(Modifier.height(32.dp))
-        }
         item {
             SectionLabel(
                 text = "PROUDLY CURATED FOR DIGITAL EFFICIENCY",
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 32.dp),
+                    .padding(vertical = 32.dp),
             )
         }
+    }
+
+    when (dialog) {
+        null -> Unit
+        OpenDialog.NAME -> TextInputDialog(
+            title = "Your name",
+            placeholder = "Name",
+            confirmLabel = "Save",
+            initial = state.settings.name,
+            onConfirm = {
+                close()
+                onNameChange(it)
+            },
+            onDismiss = close,
+        )
+        OpenDialog.CURRENCY -> CurrencyDialog(
+            selected = state.settings.currency,
+            onSelect = {
+                close()
+                onCurrencyChange(it)
+            },
+            onDismiss = close,
+        )
+        OpenDialog.BUDGET -> TextInputDialog(
+            title = "Monthly budget (${state.settings.currency})",
+            placeholder = "Leave blank for none",
+            confirmLabel = "Save",
+            initial = state.settings.budgetCents.takeIf { it > 0 }?.let(Money::toInput).orEmpty(),
+            keyboardType = KeyboardType.Decimal,
+            isValid = { it.isBlank() || Money.parseCents(it) != null },
+            onConfirm = {
+                close()
+                onBudgetChange(Money.parseCents(it) ?: 0)
+            },
+            onDismiss = close,
+        )
+        OpenDialog.IMPORT -> ConfirmDialog(
+            title = "Import a backup?",
+            message = "This replaces everything in the app with what is in the file.",
+            confirmLabel = "Choose file",
+            onConfirm = { importFile.launch(arrayOf("*/*")) },
+            onDismiss = close,
+        )
+        OpenDialog.CLEAR -> ConfirmDialog(
+            title = "Delete all data?",
+            message = "This cannot be undone. Export a copy first if you might need it.",
+            confirmLabel = "Delete",
+            onConfirm = onClear,
+            onDismiss = close,
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
+    SettingsRow(title = title, subtitle = subtitle, onClick = onClick) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -149,89 +262,10 @@ private fun SettingsRow(
     }
 }
 
-@Composable
-private fun AccountSection() {
-    MediaRow(
-        title = "Alex Sterling",
-        subtitle = "alex.sterling@example.com",
-        titleStyle = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(bottom = 20.dp),
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.onSurface),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-        },
-        trailing = {},
-    )
-
-    SettingsDivider()
-
-    SettingsRow(
-        title = "Change Password",
-        onClick = { /* Password change is not built yet. */ },
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun PreferencesSection() {
-    var notificationReminders by rememberSaveable { mutableStateOf(true) }
-
-    SettingsRow(
-        title = "Notification Reminders",
-        subtitle = "Alerts before subscription renewals",
-        modifier = Modifier.padding(bottom = 20.dp),
-    ) {
-        Switch(
-            checked = notificationReminders,
-            onCheckedChange = { notificationReminders = it },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                uncheckedBorderColor = Color.Transparent,
-            ),
-        )
-    }
-
-    SettingsDivider()
-
-    SettingsRow(
-        title = "Default Currency",
-        subtitle = "USD ($)",
-        onClick = { /* Currency picker is not built yet. */ },
-    ) {
-        Text(
-            text = "↕",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 private val Themes = listOf("System Default", "Light", "Dark")
 
 @Composable
-private fun AppSection() {
-    var selectedTheme by rememberSaveable { mutableStateOf("System Default") }
-
+private fun AppSection(selectedTheme: String, onThemeChange: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -253,7 +287,7 @@ private fun AppSection() {
                 ThemeOption(
                     label = theme,
                     selected = theme == selectedTheme,
-                    onClick = { selectedTheme = theme },
+                    onClick = { onThemeChange(theme) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -264,7 +298,7 @@ private fun AppSection() {
 
     SettingsRow(title = "Version Information") {
         Text(
-            text = "v1.0.4",
+            text = "v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -311,6 +345,10 @@ private fun ThemeOption(
 @Composable
 private fun PreviewSettings() {
     SubzTrackTheme {
-        SettingsScreen(onBack = {})
+        SettingsScreen(
+            state = SettingsUiState(UserSettings(name = "Sam", budgetCents = 15000)),
+            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onThemeChange = {},
+            onExport = {}, onImport = {}, onClear = {}, onBack = {},
+        )
     }
 }

@@ -106,37 +106,104 @@ fun AmountField(
     }
 
     if (picking) {
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            title = { Text("Currency") },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(Currencies.supported) { code ->
-                        Text(
-                            text = code,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (code == currency) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onCurrencyChange(code)
-                                    picking = false
-                                }
-                                .padding(vertical = 14.dp),
-                        )
-                    }
-                }
+        CurrencyDialog(
+            selected = currency,
+            onSelect = {
+                onCurrencyChange(it)
+                picking = false
             },
-            confirmButton = {
-                TextButton(onClick = { picking = false }) { Text("Cancel") }
-            },
+            onDismiss = { picking = false },
         )
     }
+}
+
+@Composable
+fun CurrencyDialog(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        title = { Text("Currency") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(Currencies.supported) { code ->
+                    Text(
+                        text = code,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (code == selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(code) }
+                            .padding(vertical = 14.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Asks for one line of text. [isValid] decides whether it can be confirmed. */
+@Composable
+fun TextInputDialog(
+    title: String,
+    placeholder: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    initial: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isValid: (String) -> Boolean = { true },
+) {
+    var input by rememberSaveable { mutableStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        title = { Text(title) },
+        text = {
+            FilledTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = placeholder,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(input) }, enabled = isValid(input)) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** For actions that cannot be undone. */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+            ) { Text(confirmLabel, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -219,20 +286,12 @@ fun DeleteButton(text: String, warning: String, onDelete: () -> Unit, modifier: 
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            title = { Text("$text?") },
-            text = { Text(warning) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirming = false
-                        onDelete()
-                    },
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "$text?",
+            message = warning,
+            confirmLabel = "Delete",
+            onConfirm = onDelete,
+            onDismiss = { confirming = false },
         )
     }
 }
