@@ -6,8 +6,6 @@ class KnownService(
     val category: Category,
     /** 0xFFRRGGBB */
     val color: Long,
-    /** SVG path on a 24 x 24 canvas, or null when the owner does not allow free use of the logo. */
-    val logoPath: String?,
     vararg val aliases: String,
 ) {
     internal val keys: List<String> = (listOf(name) + aliases).map(::searchKey)

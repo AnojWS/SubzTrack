@@ -20,7 +20,7 @@ data class Subscription(
     /** The user's choice; null follows the brand or the category. */
     val colorArgb: Int? = null,
     val isActive: Boolean = true,
-    /** Letters the user wants on the tile instead of the logo or the initial. */
+    /** Letters the user wants on the tile instead of the initial. */
     val badge: String? = null,
 ) {
     /** The one place an annual price becomes a monthly one. The remainder is dropped. */

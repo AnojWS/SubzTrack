@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
 import lk.senevilabs.subztrack.data.model.ServiceCatalog
-import lk.senevilabs.subztrack.data.model.initialOf
 import lk.senevilabs.subztrack.data.model.takeBadge
 import lk.senevilabs.subztrack.ui.components.AmountField
 import lk.senevilabs.subztrack.ui.components.AppTopBar
@@ -242,26 +241,13 @@ private fun IconFields(
     state: SubscriptionFormUiState,
     onChange: (SubscriptionFormUiState.() -> SubscriptionFormUiState) -> Unit,
 ) {
-    if (state.hasLogo) {
-        SegmentedToggle(
-            options = listOf(true, false),
-            selected = state.badge == null,
-            label = { showLogo -> if (showLogo) "Logo" else "Letters" },
-            onSelect = { showLogo ->
-                onChange { copy(badge = if (showLogo) null else badge ?: initialOf(name)) }
-            },
-        )
-        Spacer(Modifier.height(12.dp))
-    }
-    if (!state.hasLogo || state.badge != null) {
-        FilledTextField(
-            value = state.badge.orEmpty(),
-            onValueChange = { onChange { copy(badge = it.takeBadge()) } },
-            placeholder = "1 or 2 letters, or an emoji",
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-    }
+    FilledTextField(
+        value = state.badge.orEmpty(),
+        onValueChange = { onChange { copy(badge = it.takeBadge()) } },
+        placeholder = "1 or 2 letters, or an emoji",
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(12.dp))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             SelectableChip(

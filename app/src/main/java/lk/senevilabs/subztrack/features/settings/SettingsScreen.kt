@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,6 +89,7 @@ fun SettingsScreen(
 ) {
     var dialog by rememberSaveable { mutableStateOf<OpenDialog?>(null) }
     val close = { dialog = null }
+    val uriHandler = LocalUriHandler.current
     val exportFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { it?.let(onExport) }
@@ -222,6 +224,12 @@ fun SettingsScreen(
             title = { Text("Privacy") },
             text = { Text(PrivacyText, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = close) { Text("Close") } },
+            dismissButton = {
+                // Throws when the phone has no browser.
+                TextButton(onClick = { runCatching { uriHandler.openUri(PrivacyPolicyUrl) } }) {
+                    Text("Full policy")
+                }
+            },
         )
     }
 }
@@ -378,14 +386,16 @@ private val ThemeMode.label: String
         ThemeMode.DARK -> "Dark"
     }
 
+private const val PrivacyPolicyUrl =
+    "https://github.com/AnojWS/SubzTrack/blob/dev/anoj/create-ui/store/privacy-policy.md"
+
 private const val PrivacyText =
     "SubzTrack has no accounts, no ads and no tracking, and it cannot access the internet.\n\n" +
         "What you enter is stored only on this device. It leaves the device only if you export " +
         "a file or move your apps to a new phone.\n\n" +
         "Use Delete all data, or uninstall the app, to remove your subscriptions and loans.\n\n" +
         "Loan figures are estimates. Your lender's figures are the ones that count.\n\n" +
-        "Logos belong to their owners and are shown only so you can recognise a service. " +
-        "SubzTrack is not connected to them."
+        "Service names belong to their owners. SubzTrack is not connected to them."
 
 @Preview(showBackground = true)
 @Composable

@@ -1,6 +1,5 @@
 package lk.senevilabs.subztrack.data
 
-import androidx.compose.ui.graphics.vector.addPathNodes
 import lk.senevilabs.subztrack.data.model.Category
 import lk.senevilabs.subztrack.data.model.KnownServices
 import lk.senevilabs.subztrack.data.model.ServiceCatalog
@@ -36,10 +35,9 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `every service is reachable and every logo can be drawn`() {
+    fun `every service is reachable`() {
         KnownServices.forEach { service ->
             assertEquals(service.name, ServiceCatalog.find(service.name)?.name)
-            service.logoPath?.let { assertTrue(service.name, addPathNodes(it).isNotEmpty()) }
         }
         assertEquals(12, ServiceCatalog.popular.size)
     }
@@ -63,8 +61,8 @@ class ServiceCatalogTest {
 
         val own = form.copy(badge = "GH").toSubscription()!!
         assertEquals("GH", own.toForm().badge)
-        // Letters were chosen over the logo and then erased.
-        assertEquals("G", form.copy(badge = "").toSubscription()!!.badge)
+        // Erased letters mean the initial again.
+        assertNull(form.copy(badge = "").toSubscription()!!.badge)
         assertNull(form.copy(name = "Corner shop", badge = " ").toSubscription()!!.badge)
         assertNotNull(SubscriptionFormUiState().withName("Vodafone").takeIf { it.category == Category.UTILITIES })
     }

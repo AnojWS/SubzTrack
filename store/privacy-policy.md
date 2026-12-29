@@ -23,6 +23,14 @@ Only when you choose to move it:
 
 The app's data is excluded from Android's cloud backup.
 
+## Security
+
+Your data is kept in the app's private storage, which Android does not let other apps read. It is never sent over the internet. Anyone who can unlock your phone can open the app, so use a screen lock.
+
+## How long data is kept
+
+Your data stays on your device until you delete it or uninstall the app. We hold no copy, so there is nothing for us to keep or delete.
+
 ## Notifications
 
 If you turn on payment reminders, the app creates them on your device. They can show the name and amount of a payment.

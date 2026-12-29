@@ -12,8 +12,8 @@ SubzTrack shows what you pay every month and what is due next.
 SUBSCRIPTIONS
 • Add monthly and yearly payments
 • See your total monthly spend
-• Popular services are suggested as you type, with their logo
-• Choose your own letters and colour for anything else
+• Services are suggested as you type
+• Choose your own letters and colour for each one
 • Pause or edit a subscription at any time
 
 LOANS
@@ -38,12 +38,14 @@ PRIVATE
 
 SubzTrack is a record-keeping tool. It does not offer, arrange or recommend loans, and it does not connect to your bank. Loan figures are estimates, so check them with your lender.
 
-Logos and names belong to their owners. SubzTrack is not connected to or endorsed by them.
+Service names belong to their owners. SubzTrack is not connected to or endorsed by them.
 
 ## Release notes
+1.3: simpler service icons and a link to the full privacy policy.
+
 1.2: a short welcome tour, a personal greeting and a clearer Settings button.
 
-1.1: service logos and suggestions as you type, custom icons, dark mode and a simpler home screen.
+1.1: service suggestions as you type, custom icons, dark mode and a simpler home screen.
 
 1.0: first release with subscriptions, loans, calendar, insights, reminders and backup.
 

@@ -12,14 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import lk.senevilabs.subztrack.data.model.Category
-import lk.senevilabs.subztrack.data.model.KnownService
 import lk.senevilabs.subztrack.data.model.ServiceCatalog
 import lk.senevilabs.subztrack.data.model.Subscription
 import lk.senevilabs.subztrack.data.model.initialOf
@@ -38,8 +35,8 @@ fun SubscriptionAvatar(subscription: Subscription, modifier: Modifier = Modifier
     )
 
 /**
- * Tile for a service. The user's own letters come first, then the logo when the name is
- * one we know, then the initial. The user's colour wins over the brand's.
+ * Tile for a service: the user's own letters, or the initial. The colour is the user's
+ * choice, then the one we know for the service, then the category's.
  */
 @Composable
 fun ServiceAvatar(
@@ -55,7 +52,6 @@ fun ServiceAvatar(
         ?: service?.let { Color(it.color) }
         ?: category?.color
         ?: MaterialTheme.colorScheme.primary
-    val logo = service?.takeIf { badge == null }?.logo()
     val isEmpty = name.isBlank() && badge == null
     val tile = when {
         // Nothing to show yet on a new form.
@@ -74,37 +70,17 @@ fun ServiceAvatar(
             .background(tile),
         contentAlignment = Alignment.Center,
     ) {
-        if (logo != null) {
-            Icon(logo, contentDescription = null, tint = content, modifier = Modifier.size(size * 0.55f))
-        } else {
-            val text = if (isEmpty) "?" else badge ?: initialOf(name)
-            Text(
-                text = text,
-                color = content,
-                maxLines = 1,
-                style = if (text.length > 1) {
-                    MaterialTheme.typography.titleSmall
-                } else {
-                    MaterialTheme.typography.titleLarge
-                },
-            )
-        }
-    }
-}
-
-// Parsing a path is slow enough to notice while scrolling, so each is done once. Only the
-// main thread composes, and there are about a hundred logos at most.
-private val Logos = HashMap<String, ImageVector>()
-
-private fun KnownService.logo(): ImageVector? = logoPath?.let { path ->
-    Logos.getOrPut(name) {
-        ImageVector.Builder(
-            name = name,
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black)).build()
+        val text = if (isEmpty) "?" else badge ?: initialOf(name)
+        Text(
+            text = text,
+            color = content,
+            maxLines = 1,
+            style = if (text.length > 1) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.titleLarge
+            },
+        )
     }
 }
 

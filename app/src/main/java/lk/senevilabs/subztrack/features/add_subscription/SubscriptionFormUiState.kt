@@ -6,7 +6,6 @@ import lk.senevilabs.subztrack.data.model.KnownService
 import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.ServiceCatalog
 import lk.senevilabs.subztrack.data.model.Subscription
-import lk.senevilabs.subztrack.data.model.initialOf
 import java.time.LocalDate
 
 data class SubscriptionFormUiState(
@@ -20,7 +19,7 @@ data class SubscriptionFormUiState(
     val category: Category = Category.ENTERTAINMENT,
     val colorArgb: Int? = null,
     val isActive: Boolean = true,
-    /** Null shows the logo, or the initial. Empty while the user is replacing the letters. */
+    /** Null shows the initial. Empty while the user is replacing the letters. */
     val badge: String? = null,
     /** Errors stay hidden until the first attempt to save. */
     val showErrors: Boolean = false,
@@ -30,7 +29,6 @@ data class SubscriptionFormUiState(
 
     /** The recognised service, if any. */
     val service: KnownService? get() = ServiceCatalog.find(name)
-    val hasLogo: Boolean get() = service?.logoPath != null
     val suggestions: List<KnownService>
         get() = if (service == null) ServiceCatalog.suggest(name) else emptyList()
 
@@ -59,7 +57,7 @@ data class SubscriptionFormUiState(
             category = category,
             colorArgb = colorArgb,
             isActive = isActive,
-            badge = badge?.let { it.trim().ifEmpty { if (hasLogo) initialOf(name) else null } },
+            badge = badge?.trim()?.ifEmpty { null },
         )
     }
 }
