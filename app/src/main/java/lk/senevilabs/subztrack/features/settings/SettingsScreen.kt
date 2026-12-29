@@ -8,8 +8,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,10 +20,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,9 +54,11 @@ import lk.senevilabs.subztrack.BuildConfig
 import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.ThemeMode
 import lk.senevilabs.subztrack.data.model.UserSettings
+import lk.senevilabs.subztrack.data.model.initialOf
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.ConfirmDialog
 import lk.senevilabs.subztrack.ui.components.CurrencyDialog
+import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SegmentedToggle
@@ -70,6 +78,7 @@ fun SettingsScreen(
     onCurrencyChange: (String) -> Unit,
     onBudgetChange: (Long) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onReplayTour: () -> Unit,
     onRemindersChange: (Boolean) -> Unit,
     onExport: (Uri) -> Unit,
     onImport: (Uri) -> Unit,
@@ -94,22 +103,14 @@ fun SettingsScreen(
                 onBack = onBack,
             )
         }
-        item {
-            Text(
-                text = "Everything stays on this device. No account needed.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        item { ProfileCard(state.settings.name) { dialog = OpenDialog.NAME } }
 
         item { SettingsSectionLabel("APPEARANCE") }
         item { SegmentedToggle(ThemeMode.entries, state.theme, { it.label }, onThemeChange) }
 
-        item { SettingsSectionLabel("PROFILE") }
+        item { SettingsSectionLabel("MONEY") }
         item {
             SettingsCard {
-                ActionRow("Name", state.settings.name.ifBlank { "Not set" }) { dialog = OpenDialog.NAME }
-                SettingsDivider()
                 ActionRow("Main currency", state.settings.currency) { dialog = OpenDialog.CURRENCY }
                 SettingsDivider()
                 ActionRow(
@@ -149,6 +150,8 @@ fun SettingsScreen(
         item {
             SettingsCard {
                 RemindersRow(state.reminders, onRemindersChange)
+                SettingsDivider()
+                ActionRow("App tour", "See the introduction again", onReplayTour)
                 SettingsDivider()
                 ActionRow("Privacy", "What the app does with your data") { dialog = OpenDialog.PRIVACY }
                 SettingsDivider()
@@ -219,6 +222,41 @@ fun SettingsScreen(
             title = { Text("Privacy") },
             text = { Text(PrivacyText, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = close) { Text("Close") } },
+        )
+    }
+}
+
+/** The whole profile: a name. There is no account behind it. */
+@Composable
+private fun ProfileCard(name: String, onClick: () -> Unit) {
+    SurfaceCard(onClick = onClick) {
+        MediaRow(
+            title = name.ifBlank { "Add your name" },
+            subtitle = "No account. Everything stays on this phone.",
+            subtitleMaxLines = 2,
+            titleStyle = MaterialTheme.typography.titleLarge,
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = initialOf(name).ifEmpty { "?" },
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            },
+            trailing = {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Change name",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
         )
     }
 }
@@ -355,7 +393,7 @@ private fun PreviewSettings() {
     SubzTrackTheme {
         SettingsScreen(
             state = SettingsUiState(UserSettings(name = "Sam", budgetCents = 15000)),
-            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onThemeChange = {}, onRemindersChange = {},
+            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onThemeChange = {}, onReplayTour = {}, onRemindersChange = {},
             onExport = {}, onImport = {}, onClear = {}, onBack = {},
         )
     }

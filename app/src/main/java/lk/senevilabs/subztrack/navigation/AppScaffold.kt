@@ -123,7 +123,7 @@ fun AppNavHost(
                 onOpenSubscription = { navController.navigateOnce(ItemRoutes.editSubscription(it)) },
                 onOpenLoans = { navController.switchTab(Destination.LOANS) },
                 onOpenCalendar = { navController.switchTab(Destination.CALENDAR) },
-                onOpenProfile = openSettings,
+                onOpenSettings = openSettings,
             )
         }
         composable(Destination.ADDSUB.route) {
@@ -139,7 +139,7 @@ fun AppNavHost(
                 state = state,
                 onAddLoan = { navController.navigateOnce(ItemRoutes.loanForm()) },
                 onOpenLoan = { navController.navigateOnce(ItemRoutes.loan(it)) },
-                onOpenProfile = openSettings,
+                onOpenSettings = openSettings,
             )
         }
         composable(ItemRoutes.LOAN, idArgument) {
@@ -189,7 +189,7 @@ fun AppNavHost(
                         }
                     )
                 },
-                onOpenProfile = openSettings,
+                onOpenSettings = openSettings,
             )
         }
         composable(Destination.INSIGHTS.route) {
@@ -198,7 +198,7 @@ fun AppNavHost(
             InsightsScreen(
                 state = state,
                 onCurrencyChange = viewModel::setCurrency,
-                onOpenProfile = openSettings,
+                onOpenSettings = openSettings,
             )
         }
         composable(Destination.SETTINGS.route) {
@@ -210,6 +210,7 @@ fun AppNavHost(
                 onCurrencyChange = viewModel::setCurrency,
                 onBudgetChange = viewModel::setBudget,
                 onThemeChange = viewModel::setTheme,
+                onReplayTour = viewModel::replayTour,
                 onRemindersChange = viewModel::setReminders,
                 onExport = viewModel::export,
                 onImport = viewModel::import,

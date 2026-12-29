@@ -60,14 +60,14 @@ fun CalendarScreen(
     onSelectDay: (LocalDate) -> Unit,
     onChangeMonth: (Long) -> Unit,
     onOpenCharge: (Charge) -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
                 title = "Calendar",
-                onProfileClick = onOpenProfile,
+                onSettingsClick = onOpenSettings,
             )
         }
         item {
@@ -294,7 +294,7 @@ private fun PreviewCalendar() {
     SubzTrackTheme {
         CalendarScreen(
             state = calendarState(listOf(netflix), emptyList(), today, today),
-            onSelectDay = {}, onChangeMonth = {}, onOpenCharge = {}, onOpenProfile = {},
+            onSelectDay = {}, onChangeMonth = {}, onOpenCharge = {}, onOpenSettings = {},
         )
     }
 }

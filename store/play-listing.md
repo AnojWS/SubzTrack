@@ -41,6 +41,8 @@ SubzTrack is a record-keeping tool. It does not offer, arrange or recommend loan
 Logos and names belong to their owners. SubzTrack is not connected to or endorsed by them.
 
 ## Release notes
+1.2: a short welcome tour, a personal greeting and a clearer Settings button.
+
 1.1: service logos and suggestions as you type, custom icons, dark mode and a simpler home screen.
 
 1.0: first release with subscriptions, loans, calendar, insights, reminders and backup.

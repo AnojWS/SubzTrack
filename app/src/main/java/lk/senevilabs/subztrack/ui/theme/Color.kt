@@ -71,6 +71,14 @@ val TileColors = listOf(
     "Grey" to Color(0xFF546067),
 )
 
+/** One pair per page of the first-start tour. All are dark enough for white text. */
+val TourGradients = listOf(
+    Primary to Color(0xFF6E3FF3),
+    Color(0xFF6E3FF3) to Color(0xFFC2185B),
+    Color(0xFF00796B) to Color(0xFF0277A8),
+    Color(0xFFC2185B) to Color(0xFFB8500B),
+)
+
 /** Ambient occlusion shadow: on_surface at 6%, never black (DESIGN.md section 4). */
 val AmbientShadow = OnSurface.copy(alpha = 0.06f)
 

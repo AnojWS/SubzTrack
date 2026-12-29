@@ -54,14 +54,14 @@ import java.time.format.DateTimeFormatter
 fun InsightsScreen(
     state: InsightsUiState,
     onCurrencyChange: (String) -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
                 title = "Insights",
-                onProfileClick = onOpenProfile,
+                onSettingsClick = onOpenSettings,
             )
         }
         if (state.isLoading) return@ScreenScaffold
@@ -317,7 +317,7 @@ private fun PreviewInsights() {
                 listOf(netflix, netflix.copy(id = 2, name = "Adobe", category = Category.SOFTWARE)),
                 emptyList(), UserSettings(), null, LocalDate.of(2026, 10, 20),
             ),
-            onCurrencyChange = {}, onOpenProfile = {},
+            onCurrencyChange = {}, onOpenSettings = {},
         )
     }
 }

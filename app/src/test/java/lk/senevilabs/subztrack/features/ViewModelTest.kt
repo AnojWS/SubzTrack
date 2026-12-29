@@ -126,6 +126,17 @@ class ViewModelTest {
     }
 
     @Test
+    fun `the tour saves the name once finished and can be replayed`() = test {
+        assertEquals(false, settings.tourDone.first())
+        settings.finishTour(" Sam ")
+        assertEquals(true, settings.tourDone.first())
+        assertEquals("Sam", dashboardState(emptyList(), emptyList(), settings.settings.first(), null, today).name)
+        settings.replayTour()
+        assertEquals(false, settings.tourDone.first())
+        assertEquals("Sam", settings.settings.first().name)
+    }
+
+    @Test
     fun `new items start in the profile currency`() = test {
         settings.setCurrency("LKR")
         assertEquals("LKR", AddSubscriptionViewModel(SavedStateHandle(), subscriptions, settings).uiState.value.currency)

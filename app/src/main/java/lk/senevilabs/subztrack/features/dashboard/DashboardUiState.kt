@@ -17,6 +17,8 @@ data class CurrencyTotal(val currency: String, val subscriptionCents: Long, val 
 
 data class DashboardUiState(
     val isLoading: Boolean = true,
+    /** Blank when the user has not given one. */
+    val name: String = "",
     /** The profile currency first. They are never added together: there are no exchange rates. */
     val totals: List<CurrencyTotal> = emptyList(),
     /** Null when no budget is set, or nothing is paid in the profile currency. */
@@ -53,6 +55,7 @@ fun dashboardState(
 
     return DashboardUiState(
         isLoading = false,
+        name = settings.name,
         totals = currencies.map { CurrencyTotal(it, spend[it] ?: 0, repayments[it] ?: 0) },
         budgetCents = settings.budgetCents.takeIf { it > 0 && settings.currency in currencies },
         categories = categories,

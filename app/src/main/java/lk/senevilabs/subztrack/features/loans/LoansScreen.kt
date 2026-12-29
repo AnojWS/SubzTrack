@@ -35,7 +35,7 @@ fun LoansScreen(
     state: LoansUiState,
     onAddLoan: () -> Unit,
     onOpenLoan: (Long) -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(
@@ -51,7 +51,7 @@ fun LoansScreen(
         item {
             AppTopBar(
                 title = "Loans",
-                onProfileClick = onOpenProfile,
+                onSettingsClick = onOpenSettings,
             )
         }
         if (state.isLoading) return@ScreenScaffold
@@ -146,6 +146,6 @@ private fun PreviewLoans() {
         1, "Car Loan", "City Bank", LoanType.VEHICLE, 1_200_000, "USD", 900, 36, 38_160, today,
     )
     SubzTrackTheme {
-        LoansScreen(loansState(listOf(loan), today), onAddLoan = {}, onOpenLoan = {}, onOpenProfile = {})
+        LoansScreen(loansState(listOf(loan), today), onAddLoan = {}, onOpenLoan = {}, onOpenSettings = {})
     }
 }

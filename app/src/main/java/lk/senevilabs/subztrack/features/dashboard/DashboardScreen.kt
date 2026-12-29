@@ -51,7 +51,7 @@ fun DashboardScreen(
     onOpenSubscription: (Long) -> Unit,
     onOpenLoans: () -> Unit,
     onOpenCalendar: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(
@@ -66,8 +66,8 @@ fun DashboardScreen(
     ) {
         item {
             AppTopBar(
-                title = "Your month",
-                onProfileClick = onOpenProfile,
+                title = if (state.name.isBlank()) "Your month" else "Hi, ${state.name}",
+                onSettingsClick = onOpenSettings,
             )
         }
         if (state.isLoading) return@ScreenScaffold
@@ -337,7 +337,7 @@ private fun PreviewDashboard() {
                 emptyList(), UserSettings(budgetCents = 5000), null, today,
             ),
             onFilterChange = {}, onAddSubscription = {}, onOpenSubscription = {},
-            onOpenLoans = {}, onOpenCalendar = {}, onOpenProfile = {},
+            onOpenLoans = {}, onOpenCalendar = {}, onOpenSettings = {},
         )
     }
 }

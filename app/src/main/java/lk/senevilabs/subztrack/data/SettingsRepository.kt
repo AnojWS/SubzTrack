@@ -29,6 +29,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         ThemeMode.entries.find { it.name == prefs[Theme] } ?: ThemeMode.SYSTEM
     }
 
+    /** False until the first-start tour is finished, and again when the user replays it. */
+    val tourDone: Flow<Boolean> = store.data.map { it[TourDone] ?: false }
+
     // Not part of UserSettings, and so not of backups: they belong to this phone.
     val reminders: Flow<Boolean> = store.data.map { it[RemindersOn] ?: false }
 
@@ -60,6 +63,17 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[Budget] = cents }
     }
 
+    suspend fun finishTour(name: String) {
+        store.edit {
+            it[Name] = name.trim()
+            it[TourDone] = true
+        }
+    }
+
+    suspend fun replayTour() {
+        store.edit { it[TourDone] = false }
+    }
+
     suspend fun setTheme(theme: ThemeMode) {
         store.edit { it[Theme] = theme.name }
     }
@@ -77,6 +91,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val Currency = stringPreferencesKey("currency")
         val Budget = longPreferencesKey("budget_cents")
         val Theme = stringPreferencesKey("theme")
+        val TourDone = booleanPreferencesKey("tour_done")
         val RemindersOn = booleanPreferencesKey("reminders")
         val RemindedThrough = longPreferencesKey("reminded_through")
     }

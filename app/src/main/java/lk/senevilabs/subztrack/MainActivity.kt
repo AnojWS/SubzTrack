@@ -15,6 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import lk.senevilabs.subztrack.data.SettingsRepository
 import lk.senevilabs.subztrack.data.model.ThemeMode
+import lk.senevilabs.subztrack.features.onboarding.OnboardingScreen
 import lk.senevilabs.subztrack.navigation.AppScaffold
 import lk.senevilabs.subztrack.reminders.Reminders
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
@@ -36,13 +37,25 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            val tourDone = settings.tourDone.collectAsStateWithLifecycle(initialValue = null).value
+            val profile = settings.settings.collectAsStateWithLifecycle(initialValue = null).value
+            if (tourDone == null || profile == null) return@setContent
+            // The tour is colourful in both themes and needs light bar icons.
+            val lightIcons = dark || !tourDone
             // The bar icons follow the app's theme, which can differ from the phone's.
-            LaunchedEffect(dark) {
-                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+            LaunchedEffect(lightIcons) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { lightIcons }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             SubzTrackTheme(dark) {
-                AppScaffold()
+                if (tourDone) {
+                    AppScaffold()
+                } else {
+                    OnboardingScreen(
+                        initialName = profile.name,
+                        onFinish = { name -> lifecycleScope.launch { settings.finishTour(name) } },
+                    )
+                }
             }
         }
     }

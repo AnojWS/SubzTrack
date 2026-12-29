@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import lk.senevilabs.subztrack.ui.theme.Dimens
 
 /**
- * The header row, and the only title on the screen. Tabs pass [onProfileClick]; screens
+ * The header row, and the only title on the screen. Tabs pass [onSettingsClick]; screens
  * opened from a tab pass [onBack].
  */
 @Composable
@@ -35,7 +35,7 @@ fun AppTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onProfileClick: (() -> Unit)? = null,
+    onSettingsClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -65,21 +65,21 @@ fun AppTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (onProfileClick != null) {
+        if (onSettingsClick != null) {
             Spacer(Modifier.width(Dimens.ItemGap))
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onProfileClick)
+                    .clickable(onClick = onSettingsClick)
                     .padding(4.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Settings and profile",
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Settings",
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }

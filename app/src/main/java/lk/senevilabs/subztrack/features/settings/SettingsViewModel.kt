@@ -51,6 +51,7 @@ class SettingsViewModel @Inject constructor(
     fun setCurrency(currency: String) = launch { repository.setCurrency(currency) }
     fun setBudget(cents: Long) = launch { repository.setBudget(cents) }
     fun setTheme(theme: ThemeMode) = launch { repository.setTheme(theme) }
+    fun replayTour() = launch { repository.replayTour() }
     fun setReminders(enabled: Boolean) = launch { reminders.setEnabled(enabled) }
 
     fun export(uri: Uri) = report("Could not save the file.") {

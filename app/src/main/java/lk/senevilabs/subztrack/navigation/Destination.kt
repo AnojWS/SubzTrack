@@ -12,7 +12,7 @@ import lk.senevilabs.subztrack.ui.components.AppIcons
  * Every reachable screen. Route strings are load-bearing and must not change.
  *
  * [inBottomBar] is false for screens opened from a tab: ADDSUB from the add button and
- * SETTINGS from the profile avatar.
+ * SETTINGS from the gear.
  */
 enum class Destination(
     val route: String,
