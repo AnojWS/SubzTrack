@@ -7,48 +7,48 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.data.model.BillingCycle
+import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.Subscription
+import lk.senevilabs.subztrack.ui.components.AddFab
 import lk.senevilabs.subztrack.ui.components.AppTopBar
+import lk.senevilabs.subztrack.ui.components.ChipRow
+import lk.senevilabs.subztrack.ui.components.EmptyState
 import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
-import lk.senevilabs.subztrack.ui.components.SelectableChip
 import lk.senevilabs.subztrack.ui.components.ServiceAvatar
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
-import lk.senevilabs.subztrack.ui.theme.AmbientShadow
+import lk.senevilabs.subztrack.ui.components.color
+import lk.senevilabs.subztrack.ui.components.label
+import lk.senevilabs.subztrack.ui.components.shortLabel
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
-
-private const val MonthlyBudget = 150.00
-private const val MonthlySpend = 124.50
+import java.time.LocalDate
 
 @Composable
 fun DashboardScreen(
+    state: DashboardUiState,
+    onFilterChange: (Category?) -> Unit,
     onAddSubscription: () -> Unit,
+    onOpenSubscription: (Long) -> Unit,
+    onOpenLoans: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,25 +60,7 @@ fun DashboardScreen(
             top = 40.dp,
             bottom = 96.dp, // clears the floating action button
         ),
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddSubscription,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = CircleShape,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(Dimens.ItemGap)
-                    .shadow(
-                        elevation = 20.dp,
-                        shape = CircleShape,
-                        spotColor = AmbientShadow,
-                        ambientColor = AmbientShadow,
-                    ),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Subscription")
-            }
-        },
+        floatingActionButton = { AddFab("Add Subscription", onAddSubscription) },
     ) {
         item {
             AppTopBar(
@@ -89,23 +71,62 @@ fun DashboardScreen(
                 onProfileClick = onOpenProfile,
             )
         }
-        item {
-            Spacer(Modifier.height(Dimens.SectionGap))
-            TotalSpendCard()
+        if (state.isLoading) return@ScreenScaffold
+
+        if (state.totals.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Dimens.SectionGap))
+                TotalSpendCard(state.totals, onOpenLoans)
+            }
         }
         item {
             Spacer(Modifier.height(40.dp))
-            ActiveSubscriptionsHeader()
+            Text(
+                text = "Your Subscriptions",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
-        items(sampleSubscriptions, key = { it.id }) { sub ->
+        if (state.categories.size > 1) {
+            item {
+                Spacer(Modifier.height(Dimens.ItemGap))
+                ChipRow(
+                    options = listOf(null) + state.categories,
+                    selected = state.filter,
+                    label = { it?.label ?: "All" },
+                    onSelect = onFilterChange,
+                )
+            }
+        }
+        if (state.subscriptions.isEmpty()) {
+            item {
+                Spacer(Modifier.height(Dimens.ItemGap))
+                EmptyState(
+                    title = "Nothing here yet",
+                    message = "Tap + to add your first subscription and see what it costs you each month.",
+                )
+            }
+        }
+        items(state.subscriptions, key = { it.id }) { subscription ->
             Spacer(Modifier.height(Dimens.ItemGap))
-            SubscriptionCard(sub)
+            SubscriptionCard(
+                subscription = subscription,
+                today = state.today,
+                onClick = { onOpenSubscription(subscription.id) },
+            )
         }
     }
 }
 
 @Composable
-private fun TotalSpendCard(modifier: Modifier = Modifier) {
+private fun TotalSpendCard(
+    totals: List<CurrencyTotal>,
+    onOpenLoans: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val main = totals.first()
+    val amount = Money.format(main.totalCents, main.currency)
+
     SurfaceCard(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -115,110 +136,88 @@ private fun TotalSpendCard(modifier: Modifier = Modifier) {
         SectionLabel("TOTAL MONTHLY SPEND")
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "$%.2f".format(MonthlySpend),
-            style = MaterialTheme.typography.displayLarge,
+            text = amount,
+            // The hero size only has room for short amounts such as "$124.50".
+            style = if (amount.length <= 7) {
+                MaterialTheme.typography.displayLarge
+            } else {
+                MaterialTheme.typography.displaySmall
+            },
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "↗ 4% from last month",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        totals.drop(1).forEach {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "+ ${Money.format(it.totalCents, it.currency)}",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Spacer(Modifier.height(Dimens.SectionGap))
 
-        SpendMeter(spend = MonthlySpend, budget = MonthlyBudget)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SpendPart("SUBSCRIPTIONS", totals.map { it.currency to it.subscriptionCents }, Modifier.weight(1f))
+            SpendPart("LOANS", totals.map { it.currency to it.loanCents }, Modifier.weight(1f), onOpenLoans)
+        }
     }
 }
 
-/**
- * The spend meter: a thick primary line on a surfaceContainerHighest track
- * (DESIGN.md section 5).
- */
 @Composable
-private fun SpendMeter(
-    spend: Double,
-    budget: Double,
+private fun SpendPart(
+    label: String,
+    amounts: List<Pair<String, Long>>,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     SurfaceCard(
         modifier = modifier,
+        onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(Dimens.ItemGap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            SectionLabel("MONTHLY BUDGET")
+        SectionLabel(label)
+        val spent = amounts.filter { (_, cents) -> cents > 0 }.ifEmpty { amounts.take(1) }
+        spent.forEach { (currency, cents) ->
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "$%.2f".format(budget),
-                style = MaterialTheme.typography.labelLarge,
+                text = Money.format(cents, currency),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth((spend / budget).toFloat().coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-        }
     }
 }
 
 @Composable
-private fun ActiveSubscriptionsHeader(modifier: Modifier = Modifier) {
-    var selectedFilter by rememberSaveable { mutableStateOf("All") }
-    val filters = listOf("All", "Streaming", "Work")
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "Active\nSubscriptions",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filters) { filter ->
-                SelectableChip(
-                    label = filter,
-                    selected = filter == selectedFilter,
-                    onClick = { selectedFilter = filter },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SubscriptionCard(sub: SubItem, modifier: Modifier = Modifier) {
-    SurfaceCard(
-        modifier = modifier,
-        onClick = { /* Subscription details are not built yet. */ },
-    ) {
+private fun SubscriptionCard(
+    subscription: Subscription,
+    today: LocalDate,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SurfaceCard(modifier = modifier, onClick = onClick) {
         MediaRow(
-            title = sub.name,
-            subtitle = sub.plan,
+            title = subscription.name,
+            subtitle = subscription.plan.ifBlank { subscription.category.label },
             titleStyle = MaterialTheme.typography.titleMedium,
-            leading = { ServiceAvatar(name = sub.name, color = sub.color, size = 56.dp) },
+            titleColor = if (subscription.isActive) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            leading = {
+                ServiceAvatar(
+                    name = subscription.name,
+                    color = subscription.colorArgb?.let { Color(it) } ?: subscription.category.color,
+                    size = 56.dp,
+                )
+            },
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "$%.2f".format(sub.price),
+                        text = Money.format(subscription.amountCents, subscription.currency) +
+                            if (subscription.cycle == BillingCycle.ANNUALLY) "/yr" else "",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -229,7 +228,13 @@ private fun SubscriptionCard(sub: SubItem, modifier: Modifier = Modifier) {
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
-                        SectionLabel("📅 ${sub.date}")
+                        SectionLabel(
+                            if (subscription.isActive) {
+                                subscription.nextRenewal(today).shortLabel()
+                            } else {
+                                "PAUSED"
+                            }
+                        )
                     }
                 }
             },
@@ -240,7 +245,18 @@ private fun SubscriptionCard(sub: SubItem, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 private fun PreviewDashboard() {
+    val today = LocalDate.of(2026, 10, 1)
+    val netflix = Subscription(
+        1, "Netflix", "Premium 4K Plan", 1999, "USD", BillingCycle.MONTHLY, today, Category.ENTERTAINMENT,
+    )
     SubzTrackTheme {
-        DashboardScreen(onAddSubscription = {}, onOpenProfile = {})
+        DashboardScreen(
+            state = dashboardState(
+                listOf(netflix, netflix.copy(id = 2, name = "Adobe", category = Category.SOFTWARE)),
+                emptyList(), null, today,
+            ),
+            onFilterChange = {}, onAddSubscription = {}, onOpenSubscription = {},
+            onOpenLoans = {}, onOpenProfile = {},
+        )
     }
 }

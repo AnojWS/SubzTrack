@@ -1,5 +1,7 @@
 package lk.senevilabs.subztrack.navigation
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -10,18 +12,31 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import lk.senevilabs.subztrack.features.add_subscription.AddSubscriptionScreen
+import lk.senevilabs.subztrack.features.add_subscription.AddSubscriptionViewModel
 import lk.senevilabs.subztrack.features.calendar.CalendarScreen
 import lk.senevilabs.subztrack.features.dashboard.DashboardScreen
+import lk.senevilabs.subztrack.features.dashboard.DashboardViewModel
 import lk.senevilabs.subztrack.features.insights.InsightsScreen
+import lk.senevilabs.subztrack.features.loans.LoanDetailScreen
+import lk.senevilabs.subztrack.features.loans.LoanDetailViewModel
+import lk.senevilabs.subztrack.features.loans.LoanFormScreen
+import lk.senevilabs.subztrack.features.loans.LoanFormViewModel
+import lk.senevilabs.subztrack.features.loans.LoansScreen
+import lk.senevilabs.subztrack.features.loans.LoansViewModel
 import lk.senevilabs.subztrack.features.settings.SettingsScreen
 
 /**
@@ -70,7 +85,10 @@ fun AppScaffold(modifier: Modifier = Modifier) {
     ) { contentPadding ->
         AppNavHost(
             navController = navController,
-            modifier = Modifier.padding(contentPadding),
+            modifier = Modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
+                .imePadding(), // keeps the focused form field above the keyboard
         )
     }
 }
@@ -80,7 +98,8 @@ fun AppNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
-    val openSettings = { navController.navigateOnce(Destination.SETTINGS) }
+    val openSettings = { navController.navigateOnce(Destination.SETTINGS.route) }
+    val idArgument = listOf(navArgument("id") { type = NavType.LongType })
 
     NavHost(
         navController = navController,
@@ -88,13 +107,63 @@ fun AppNavHost(
         modifier = modifier,
     ) {
         composable(Destination.DASHBOARD.route) {
+            val viewModel = hiltViewModel<DashboardViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             DashboardScreen(
+                state = state,
+                onFilterChange = viewModel::setFilter,
                 onAddSubscription = { navController.switchTab(Destination.ADDSUB) },
+                onOpenSubscription = { navController.navigateOnce(ItemRoutes.editSubscription(it)) },
+                onOpenLoans = { navController.switchTab(Destination.LOANS) },
                 onOpenProfile = openSettings,
             )
         }
         composable(Destination.ADDSUB.route) {
-            AddSubscriptionScreen(
+            SubscriptionForm(onLeave = { navController.popBackStack() }, onOpenProfile = openSettings)
+        }
+        composable(ItemRoutes.EDIT_SUBSCRIPTION, idArgument) {
+            SubscriptionForm(onLeave = { navController.popBackStack() }, onOpenProfile = openSettings)
+        }
+        composable(Destination.LOANS.route) {
+            val viewModel = hiltViewModel<LoansViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LoansScreen(
+                state = state,
+                onAddLoan = { navController.navigateOnce(ItemRoutes.loanForm()) },
+                onOpenLoan = { navController.navigateOnce(ItemRoutes.loan(it)) },
+                onOpenProfile = openSettings,
+            )
+        }
+        composable(ItemRoutes.LOAN, idArgument) {
+            val viewModel = hiltViewModel<LoanDetailViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LoanDetailScreen(
+                state = state,
+                onExtraInputChange = viewModel::setExtraInput,
+                onMarkPaid = viewModel::markPaid,
+                onAddExtraPayment = viewModel::addExtraPayment,
+                onDeletePayment = viewModel::deletePayment,
+                onEdit = { state.loan?.let { navController.navigateOnce(ItemRoutes.loanForm(it.id)) } },
+                onBack = { navController.popBackStack() },
+                onOpenProfile = openSettings,
+            )
+        }
+        composable(ItemRoutes.LOAN_FORM, idArgument) {
+            val viewModel = hiltViewModel<LoanFormViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(state.isDone) {
+                when {
+                    !state.isDone -> Unit
+                    // Skip the detail screen: there is nothing left to show on it.
+                    state.isDeleted -> navController.popBackStack(Destination.LOANS.route, inclusive = false)
+                    else -> navController.popBackStack()
+                }
+            }
+            LoanFormScreen(
+                state = state,
+                onChange = viewModel::update,
+                onSave = viewModel::save,
+                onDelete = viewModel::delete,
                 onBack = { navController.popBackStack() },
                 onOpenProfile = openSettings,
             )
@@ -111,6 +180,22 @@ fun AppNavHost(
     }
 }
 
+/** Shared by the add tab and the edit route; the ViewModel tells them apart by id. */
+@Composable
+private fun SubscriptionForm(onLeave: () -> Unit, onOpenProfile: () -> Unit) {
+    val viewModel = hiltViewModel<AddSubscriptionViewModel>()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.isDone) { if (state.isDone) onLeave() }
+    AddSubscriptionScreen(
+        state = state,
+        onChange = viewModel::update,
+        onSave = viewModel::save,
+        onDelete = viewModel::delete,
+        onBack = onLeave,
+        onOpenProfile = onOpenProfile,
+    )
+}
+
 /**
  * Tab switching. Without popUpTo the back stack grew one entry per tab tap; saveState /
  * restoreState preserve each tab's scroll position across switches.
@@ -124,6 +209,6 @@ private fun NavHostController.switchTab(destination: Destination) {
 }
 
 /** Push a non-tab screen, ignoring repeat taps that would stack duplicates. */
-private fun NavHostController.navigateOnce(destination: Destination) {
-    navigate(destination.route) { launchSingleTop = true }
+private fun NavHostController.navigateOnce(route: String) {
+    navigate(route) { launchSingleTop = true }
 }

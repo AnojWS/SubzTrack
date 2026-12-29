@@ -3,63 +3,52 @@ package lk.senevilabs.subztrack.features.add_subscription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.data.model.BillingCycle
+import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.ui.components.AmountField
 import lk.senevilabs.subztrack.ui.components.AppTopBar
-import lk.senevilabs.subztrack.ui.components.FilledField
+import lk.senevilabs.subztrack.ui.components.ChipRow
+import lk.senevilabs.subztrack.ui.components.DateField
+import lk.senevilabs.subztrack.ui.components.DeleteButton
 import lk.senevilabs.subztrack.ui.components.FilledTextField
+import lk.senevilabs.subztrack.ui.components.FormCard
 import lk.senevilabs.subztrack.ui.components.GradientButton
 import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
-import lk.senevilabs.subztrack.ui.components.SectionLabel
-import lk.senevilabs.subztrack.ui.components.SelectableChip
-import lk.senevilabs.subztrack.ui.components.SurfaceCard
+import lk.senevilabs.subztrack.ui.components.label
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
 
-private val Providers = listOf("Netflix", "Spotify", "Adobe CC")
-
 @Composable
 fun AddSubscriptionScreen(
+    state: SubscriptionFormUiState,
+    onChange: (SubscriptionFormUiState.() -> SubscriptionFormUiState) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var enableReminders by rememberSaveable { mutableStateOf(true) }
-
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
@@ -71,109 +60,96 @@ fun AddSubscriptionScreen(
             )
         }
         item {
-            ScreenHeader(eyebrow = "CURATE YOUR PLAN", title = "Add New Service")
-        }
-        item { FormCard { ServiceProviderSection() } }
-        item { FormCard { AmountSection() } }
-        item { FormCard { BillingCycleSection() } }
-        item { FormCard { FirstBillingDateSection() } }
-        item {
-            RemindersToggle(
-                checked = enableReminders,
-                onCheckedChange = { enableReminders = it },
+            ScreenHeader(
+                eyebrow = "CURATE YOUR PLAN",
+                title = if (state.isEditing) "Edit Service" else "Add New Service",
             )
+        }
+        item {
+            FormCard("SERVICE PROVIDER", error = state.nameError.takeIf { state.showErrors }) {
+                FilledTextField(
+                    value = state.name,
+                    onValueChange = { onChange { copy(name = it) } },
+                    placeholder = "Service name",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                ChipRow(
+                    options = Provider.entries,
+                    selected = Provider.entries.find { it.label == state.name },
+                    label = { it.label },
+                    onSelect = {
+                        onChange {
+                            copy(name = it.label, category = it.category, colorArgb = it.color.toInt())
+                        }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                FilledTextField(
+                    value = state.plan,
+                    onValueChange = { onChange { copy(plan = it) } },
+                    placeholder = "Plan (optional)",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        item {
+            FormCard("AMOUNT", error = state.amountError.takeIf { state.showErrors }) {
+                AmountField(
+                    amount = state.amount,
+                    onAmountChange = { onChange { copy(amount = it) } },
+                    currency = state.currency,
+                    onCurrencyChange = { onChange { copy(currency = it) } },
+                )
+            }
+        }
+        item {
+            FormCard("BILLING CYCLE") {
+                BillingCycleToggle(state.cycle) { onChange { copy(cycle = it) } }
+            }
+        }
+        item {
+            FormCard("FIRST BILLING DATE") {
+                DateField(state.firstBillingDate, { onChange { copy(firstBillingDate = it) } })
+            }
+        }
+        item {
+            FormCard("CATEGORY") {
+                ChipRow(
+                    options = Category.entries,
+                    selected = state.category,
+                    label = { it.label },
+                    onSelect = { onChange { copy(category = it) } },
+                )
+            }
+        }
+        if (state.isEditing) {
+            item {
+                ActiveToggle(state.isActive) { onChange { copy(isActive = it) } }
+            }
         }
         item {
             Spacer(Modifier.height(Dimens.ItemGap))
             GradientButton(
-                text = "Add Subscription",
-                onClick = { /* Persisting a subscription is not built yet. */ },
+                text = if (state.isEditing) "Save Changes" else "Add Subscription",
+                onClick = onSave,
             )
         }
-    }
-}
-
-/** Form cards sit on the medium radius and carry their own vertical rhythm. */
-@Composable
-private fun FormCard(content: @Composable ColumnScope.() -> Unit) {
-    SurfaceCard(
-        modifier = Modifier.padding(vertical = 12.dp),
-        shape = MaterialTheme.shapes.medium,
-        content = content,
-    )
-}
-
-@Composable
-private fun ServiceProviderSection() {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedProvider by rememberSaveable { mutableStateOf("Netflix") }
-
-    SectionLabel("SERVICE PROVIDER")
-    Spacer(Modifier.height(Dimens.ItemGap))
-
-    FilledTextField(
-        value = searchQuery,
-        onValueChange = { searchQuery = it },
-        placeholder = "Search Netflix, Spotify, Adobe.",
-        leadingIcon = Icons.Default.Search,
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    Spacer(Modifier.height(Dimens.ItemGap))
-
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(Providers) { provider ->
-            SelectableChip(
-                label = provider,
-                selected = provider == selectedProvider,
-                onClick = { selectedProvider = provider },
-                selectedIcon = Icons.Default.Check,
-            )
+        if (state.isEditing) {
+            item {
+                Spacer(Modifier.height(8.dp))
+                DeleteButton(
+                    text = "Delete subscription",
+                    warning = "This removes it from SubzTrack. It does not cancel the service itself.",
+                    onDelete = onDelete,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AmountSection() {
-    var amount by rememberSaveable { mutableStateOf("0.00") }
-
-    SectionLabel("AMOUNT")
-    Spacer(Modifier.height(Dimens.ItemGap))
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        FilledField(onClick = { /* Currency picker is not built yet. */ }) {
-            Text(
-                text = "USD",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = "Select currency",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        FilledTextField(
-            value = amount,
-            onValueChange = { amount = it },
-            textStyle = MaterialTheme.typography.titleMedium,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun BillingCycleSection() {
-    var isMonthly by rememberSaveable { mutableStateOf(true) }
-
-    SectionLabel("BILLING CYCLE")
-    Spacer(Modifier.height(Dimens.ItemGap))
-
+private fun BillingCycleToggle(selected: BillingCycle, onSelect: (BillingCycle) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,14 +159,14 @@ private fun BillingCycleSection() {
     ) {
         Segment(
             label = "Monthly",
-            selected = isMonthly,
-            onClick = { isMonthly = true },
+            selected = selected == BillingCycle.MONTHLY,
+            onClick = { onSelect(BillingCycle.MONTHLY) },
             modifier = Modifier.weight(1f),
         )
         Segment(
             label = "Annually",
-            selected = !isMonthly,
-            onClick = { isMonthly = false },
+            selected = selected == BillingCycle.ANNUALLY,
+            onClick = { onSelect(BillingCycle.ANNUALLY) },
             modifier = Modifier.weight(1f),
         )
     }
@@ -231,51 +207,16 @@ private fun Segment(
 }
 
 @Composable
-private fun FirstBillingDateSection() {
-    SectionLabel("FIRST BILLING DATE")
-    Spacer(Modifier.height(Dimens.ItemGap))
-
-    FilledField(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { /* Date picker is not built yet. */ },
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.DateRange,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(Dimens.ItemGap))
-            Text(
-                text = "11/24/2023",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Icon(
-            imageVector = Icons.Default.DateRange,
-            contentDescription = "Pick date",
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun RemindersToggle(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun ActiveToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = Dimens.ItemGap),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Enable Reminders",
+            text = "Active (turn off to pause)",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -297,6 +238,9 @@ private fun RemindersToggle(
 @Composable
 private fun PreviewAddSubscription() {
     SubzTrackTheme {
-        AddSubscriptionScreen(onBack = {}, onOpenProfile = {})
+        AddSubscriptionScreen(
+            state = SubscriptionFormUiState(name = "Netflix", amount = "19.99"),
+            onChange = {}, onSave = {}, onDelete = {}, onBack = {}, onOpenProfile = {},
+        )
     }
 }

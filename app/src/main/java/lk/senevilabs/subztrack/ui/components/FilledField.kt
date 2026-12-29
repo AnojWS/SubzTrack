@@ -74,6 +74,7 @@ fun FilledTextField(
             onValueChange = onValueChange,
             textStyle = resolvedStyle,
             keyboardOptions = keyboardOptions,
+            singleLine = true,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.weight(1f),
             decorationBox = { innerTextField ->
