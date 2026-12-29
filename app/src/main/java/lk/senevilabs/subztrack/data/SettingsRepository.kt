@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import lk.senevilabs.subztrack.data.model.Currencies
+import lk.senevilabs.subztrack.data.model.ThemeMode
 import lk.senevilabs.subztrack.data.model.UserSettings
 import java.time.LocalDate
 import javax.inject.Inject
@@ -24,7 +25,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         )
     }
 
-    // Not part of UserSettings, and so not of backups: both belong to this phone.
+    val theme: Flow<ThemeMode> = store.data.map { prefs ->
+        ThemeMode.entries.find { it.name == prefs[Theme] } ?: ThemeMode.SYSTEM
+    }
+
+    // Not part of UserSettings, and so not of backups: they belong to this phone.
     val reminders: Flow<Boolean> = store.data.map { it[RemindersOn] ?: false }
 
     /** The last due date the user has been reminded about. */
@@ -55,6 +60,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[Budget] = cents }
     }
 
+    suspend fun setTheme(theme: ThemeMode) {
+        store.edit { it[Theme] = theme.name }
+    }
+
     suspend fun setReminders(enabled: Boolean) {
         store.edit { it[RemindersOn] = enabled }
     }
@@ -67,6 +76,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val Name = stringPreferencesKey("name")
         val Currency = stringPreferencesKey("currency")
         val Budget = longPreferencesKey("budget_cents")
+        val Theme = stringPreferencesKey("theme")
         val RemindersOn = booleanPreferencesKey("reminders")
         val RemindedThrough = longPreferencesKey("reminded_through")
     }

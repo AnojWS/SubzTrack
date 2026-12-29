@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import lk.senevilabs.subztrack.ui.theme.Dimens
 
 /**
@@ -24,7 +23,7 @@ fun ScreenScaffold(
     contentPadding: PaddingValues = PaddingValues(
         start = Dimens.ScreenGutter,
         end = Dimens.ScreenGutter,
-        top = 40.dp, // spacing-12, the "Digital Curator" top margin
+        top = Dimens.ItemGap,
         bottom = Dimens.SectionGap,
     ),
     floatingActionButton: (@Composable BoxScope.() -> Unit)? = null,

@@ -14,13 +14,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
 /**
@@ -58,6 +64,11 @@ fun FilledTextField(
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
+    // Keeps the cursor. When the text is replaced from outside, such as by a suggestion, the
+    // cursor goes to the end instead of staying in the middle of the new word.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
+
     val resolvedStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface)
 
     FilledField(modifier = modifier) {
@@ -70,8 +81,11 @@ fun FilledTextField(
             Spacer(Modifier.width(12.dp))
         }
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = shown,
+            onValueChange = {
+                field = it
+                if (it.text != value) onValueChange(it.text)
+            },
             textStyle = resolvedStyle,
             keyboardOptions = keyboardOptions,
             singleLine = true,

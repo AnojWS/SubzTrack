@@ -16,8 +16,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import lk.senevilabs.subztrack.ui.theme.GradientEnd
+import lk.senevilabs.subztrack.ui.theme.OnPrimary
 import lk.senevilabs.subztrack.ui.theme.Primary
-import lk.senevilabs.subztrack.ui.theme.PrimaryContainer
 
 private val ButtonVerticalPadding = 18.dp
 
@@ -32,7 +33,7 @@ fun GradientButton(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(Brush.linearGradient(listOf(Primary, PrimaryContainer)))
+            .background(Brush.linearGradient(listOf(Primary, GradientEnd)))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = ButtonVerticalPadding),
         contentAlignment = Alignment.Center,
@@ -40,7 +41,7 @@ fun GradientButton(
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = OnPrimary, // the gradient is the same in both themes
         )
     }
 }

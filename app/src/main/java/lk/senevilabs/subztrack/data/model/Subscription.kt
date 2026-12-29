@@ -17,8 +17,11 @@ data class Subscription(
     val cycle: BillingCycle,
     val firstBillingDate: LocalDate,
     val category: Category,
+    /** The user's choice; null follows the brand or the category. */
     val colorArgb: Int? = null,
     val isActive: Boolean = true,
+    /** Letters the user wants on the tile instead of the logo or the initial. */
+    val badge: String? = null,
 ) {
     /** The one place an annual price becomes a monthly one. The remainder is dropped. */
     val monthlyCents: Long get() = amountCents / cycle.months

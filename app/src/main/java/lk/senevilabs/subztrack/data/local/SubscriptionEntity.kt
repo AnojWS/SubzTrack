@@ -19,12 +19,13 @@ data class SubscriptionEntity(
     val category: Category,
     val colorArgb: Int?,
     val isActive: Boolean,
+    val badge: String?,
 )
 
 fun SubscriptionEntity.toModel() = Subscription(
-    id, name, plan, amountCents, currency, cycle, firstBillingDate, category, colorArgb, isActive,
+    id, name, plan, amountCents, currency, cycle, firstBillingDate, category, colorArgb, isActive, badge,
 )
 
 fun Subscription.toEntity() = SubscriptionEntity(
-    id, name, plan, amountCents, currency, cycle, firstBillingDate, category, colorArgb, isActive,
+    id, name, plan, amountCents, currency, cycle, firstBillingDate, category, colorArgb, isActive, badge,
 )

@@ -60,29 +60,32 @@ fun AppScaffold(modifier: Modifier = Modifier) {
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                windowInsets = NavigationBarDefaults.windowInsets,
-            ) {
-                Destination.bottomBarEntries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = currentRoute == destination.route,
-                        onClick = { navController.switchTab(destination) },
-                        icon = {
-                            Icon(
-                                imageVector = destination.icon,
-                                contentDescription = destination.contentDescription,
-                            )
-                        },
-                        label = { Text(destination.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
+            // Forms and details get the whole screen; Back returns to the tab.
+            if (currentRoute == null || Destination.bottomBarEntries.any { it.route == currentRoute }) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    windowInsets = NavigationBarDefaults.windowInsets,
+                ) {
+                    Destination.bottomBarEntries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = currentRoute == destination.route,
+                            onClick = { navController.switchTab(destination) },
+                            icon = {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = destination.contentDescription,
+                                )
+                            },
+                            label = { Text(destination.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -116,17 +119,18 @@ fun AppNavHost(
             DashboardScreen(
                 state = state,
                 onFilterChange = viewModel::setFilter,
-                onAddSubscription = { navController.switchTab(Destination.ADDSUB) },
+                onAddSubscription = { navController.navigateOnce(Destination.ADDSUB.route) },
                 onOpenSubscription = { navController.navigateOnce(ItemRoutes.editSubscription(it)) },
                 onOpenLoans = { navController.switchTab(Destination.LOANS) },
+                onOpenCalendar = { navController.switchTab(Destination.CALENDAR) },
                 onOpenProfile = openSettings,
             )
         }
         composable(Destination.ADDSUB.route) {
-            SubscriptionForm(onLeave = { navController.popBackStack() }, onOpenProfile = openSettings)
+            SubscriptionForm(onLeave = { navController.popBackStack() })
         }
         composable(ItemRoutes.EDIT_SUBSCRIPTION, idArgument) {
-            SubscriptionForm(onLeave = { navController.popBackStack() }, onOpenProfile = openSettings)
+            SubscriptionForm(onLeave = { navController.popBackStack() })
         }
         composable(Destination.LOANS.route) {
             val viewModel = hiltViewModel<LoansViewModel>()
@@ -149,7 +153,6 @@ fun AppNavHost(
                 onDeletePayment = viewModel::deletePayment,
                 onEdit = { state.loan?.let { navController.navigateOnce(ItemRoutes.loanForm(it.id)) } },
                 onBack = { navController.popBackStack() },
-                onOpenProfile = openSettings,
             )
         }
         composable(ItemRoutes.LOAN_FORM, idArgument) {
@@ -169,7 +172,6 @@ fun AppNavHost(
                 onSave = viewModel::save,
                 onDelete = viewModel::delete,
                 onBack = { navController.popBackStack() },
-                onOpenProfile = openSettings,
             )
         }
         composable(Destination.CALENDAR.route) {
@@ -207,6 +209,7 @@ fun AppNavHost(
                 onNameChange = viewModel::setName,
                 onCurrencyChange = viewModel::setCurrency,
                 onBudgetChange = viewModel::setBudget,
+                onThemeChange = viewModel::setTheme,
                 onRemindersChange = viewModel::setReminders,
                 onExport = viewModel::export,
                 onImport = viewModel::import,
@@ -217,9 +220,9 @@ fun AppNavHost(
     }
 }
 
-/** Shared by the add tab and the edit route; the ViewModel tells them apart by id. */
+/** Shared by the add route and the edit route; the ViewModel tells them apart by id. */
 @Composable
-private fun SubscriptionForm(onLeave: () -> Unit, onOpenProfile: () -> Unit) {
+private fun SubscriptionForm(onLeave: () -> Unit) {
     val viewModel = hiltViewModel<AddSubscriptionViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.isDone) { if (state.isDone) onLeave() }
@@ -229,7 +232,6 @@ private fun SubscriptionForm(onLeave: () -> Unit, onOpenProfile: () -> Unit) {
         onSave = viewModel::save,
         onDelete = viewModel::delete,
         onBack = onLeave,
-        onOpenProfile = onOpenProfile,
     )
 }
 

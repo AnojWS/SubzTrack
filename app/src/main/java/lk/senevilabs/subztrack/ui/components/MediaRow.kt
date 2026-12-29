@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,8 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import lk.senevilabs.subztrack.ui.theme.Dimens
 
 /**
  * Leading tile, title/subtitle stack, trailing content. The layout shared by the
@@ -28,6 +29,7 @@ fun MediaRow(
     trailing: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleMaxLines: Int = 1,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
@@ -41,15 +43,17 @@ fun MediaRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading()
-            Spacer(Modifier.width(Dimens.ItemGap))
-            Column {
-                Text(text = title, style = titleStyle, color = titleColor)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.padding(end = 8.dp)) {
+                Text(text = title, style = titleStyle, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = subtitleMaxLines,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

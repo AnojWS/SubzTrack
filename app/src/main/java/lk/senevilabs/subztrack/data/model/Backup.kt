@@ -37,7 +37,8 @@ data class Backup(
             settings.budgetCents in 0..MaxCents &&
             subscriptions.all {
                 it.name.isNotBlank() && it.amountCents in 1..MaxCents &&
-                    it.currency in Currencies.supported && it.firstBillingDate in Dates
+                    it.currency in Currencies.supported && it.firstBillingDate in Dates &&
+                    (it.badge == null || it.badge.isNotBlank() && it.badge == it.badge.takeBadge())
             } &&
             loans.all { loan ->
                 loan.name.isNotBlank() && loan.principalCents in 1..MaxCents &&

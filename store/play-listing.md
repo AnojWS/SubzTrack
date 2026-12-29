@@ -12,6 +12,8 @@ SubzTrack shows what you pay every month and what is due next.
 SUBSCRIPTIONS
 • Add monthly and yearly payments
 • See your total monthly spend
+• Popular services are suggested as you type, with their logo
+• Choose your own letters and colour for anything else
 • Pause or edit a subscription at any time
 
 LOANS
@@ -25,6 +27,10 @@ PLAN AHEAD
 • A monthly budget
 • Insights by category and for the last six months
 
+EASY ON THE EYES
+• Light and dark themes
+• The home screen shows what is due next first
+
 PRIVATE
 • No account and no ads
 • Your data stays on your device
@@ -32,8 +38,12 @@ PRIVATE
 
 SubzTrack is a record-keeping tool. It does not offer, arrange or recommend loans, and it does not connect to your bank. Loan figures are estimates, so check them with your lender.
 
+Logos and names belong to their owners. SubzTrack is not connected to or endorsed by them.
+
 ## Release notes
-First release: subscriptions, loans, calendar, insights, reminders and backup.
+1.1: service logos and suggestions as you type, custom icons, dark mode and a simpler home screen.
+
+1.0: first release with subscriptions, loans, calendar, insights, reminders and backup.
 
 ## App content answers
 - Category: Finance

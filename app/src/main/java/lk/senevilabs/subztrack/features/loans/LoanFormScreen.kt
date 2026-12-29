@@ -3,9 +3,10 @@ package lk.senevilabs.subztrack.features.loans
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,7 +22,6 @@ import lk.senevilabs.subztrack.ui.components.DeleteButton
 import lk.senevilabs.subztrack.ui.components.FilledTextField
 import lk.senevilabs.subztrack.ui.components.FormCard
 import lk.senevilabs.subztrack.ui.components.GradientButton
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.label
 import lk.senevilabs.subztrack.ui.theme.Dimens
@@ -34,7 +34,6 @@ fun LoanFormScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
-    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     fun error(message: String?) = message.takeIf { state.showErrors }
@@ -42,17 +41,16 @@ fun LoanFormScreen(
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
-                title = "Loans",
-                navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                navigationContentDescription = "Back",
-                onNavigationClick = onBack,
-                onProfileClick = onOpenProfile,
+                title = if (state.isEditing) "Edit loan" else "Add loan",
+                onBack = onBack,
             )
         }
         item {
-            ScreenHeader(
-                title = if (state.isEditing) "Edit Loan" else "Add Loan",
-                subtitle = "Already paying it? Enter what is left, not the original amount.",
+            Text(
+                text = "Already paying it? Enter what is left, not the original amount.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
         item {
@@ -152,7 +150,7 @@ private fun PreviewLoanForm() {
     SubzTrackTheme {
         LoanFormScreen(
             state = LoanFormUiState(name = "Car loan", amount = "12000", rate = "9", term = "36"),
-            onChange = {}, onSave = {}, onDelete = {}, onBack = {}, onOpenProfile = {},
+            onChange = {}, onSave = {}, onDelete = {}, onBack = {},
         )
     }
 }

@@ -40,15 +40,15 @@ import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.Subscription
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.MediaRow
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.ServiceAvatar
+import lk.senevilabs.subztrack.ui.components.SubscriptionAvatar
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
 import lk.senevilabs.subztrack.ui.components.color
 import lk.senevilabs.subztrack.ui.components.fullLabel
 import lk.senevilabs.subztrack.ui.components.label
-import lk.senevilabs.subztrack.ui.components.shortLabel
+import lk.senevilabs.subztrack.ui.components.relativeLabel
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
 import java.time.LocalDate
@@ -73,18 +73,28 @@ fun CalendarScreen(
         item {
             val count = state.monthCharges.size
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenHeader(
-                    title = state.month.format(DateTimeFormatter.ofPattern("LLLL yyyy")),
-                    subtitle = if (count == 1) "1 payment this month" else "$count payments this month",
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = state.month.format(DateTimeFormatter.ofPattern("LLLL yyyy")),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (count == 1) "1 payment this month" else "$count payments this month",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 MonthButton(isNext = false) { onChangeMonth(-1) }
                 MonthButton(isNext = true) { onChangeMonth(1) }
             }
         }
-        item { MonthGrid(state, onSelectDay) }
         item {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(12.dp))
+            MonthGrid(state, onSelectDay)
+        }
+        item {
+            Spacer(Modifier.height(Dimens.SectionGap))
             DayHeader(state)
         }
         if (state.selectedCharges.isEmpty()) {
@@ -98,17 +108,17 @@ fun CalendarScreen(
             }
         }
         items(state.selectedCharges) { charge ->
-            Spacer(Modifier.height(Dimens.ItemGap))
+            Spacer(Modifier.height(8.dp))
             ChargeCard(charge, onClick = { onOpenCharge(charge) })
         }
         if (state.upcoming.isNotEmpty()) {
             item {
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(Dimens.SectionGap))
                 SectionLabel("NEXT 7 DAYS")
             }
             items(state.upcoming) { charge ->
-                Spacer(Modifier.height(Dimens.ItemGap))
-                ChargeCard(charge, onClick = { onOpenCharge(charge) }, showDate = true)
+                Spacer(Modifier.height(8.dp))
+                ChargeCard(charge, onClick = { onOpenCharge(charge) }, today = state.today)
             }
         }
     }
@@ -241,18 +251,18 @@ private fun DayHeader(state: CalendarUiState) {
 }
 
 @Composable
-private fun ChargeCard(charge: Charge, onClick: () -> Unit, showDate: Boolean = false) {
-    val (detail, color) = when (val source = charge.source) {
-        is Charge.Source.Sub ->
-            source.subscription.plan.ifBlank { source.subscription.category.label } to
-                (source.subscription.colorArgb?.let { Color(it) } ?: source.subscription.category.color)
-        is Charge.Source.Repayment -> "Loan payment" to MaterialTheme.colorScheme.primary
-    }
-    SurfaceCard(onClick = onClick) {
+private fun ChargeCard(charge: Charge, onClick: () -> Unit, today: LocalDate? = null) {
+    val subscription = (charge.source as? Charge.Source.Sub)?.subscription
+    SurfaceCard(onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         MediaRow(
             title = charge.name,
-            subtitle = detail,
-            leading = { ServiceAvatar(name = charge.name, color = color) },
+            subtitle = when {
+                subscription == null -> "Loan payment"
+                else -> subscription.plan.ifBlank { subscription.category.label }
+            },
+            leading = {
+                if (subscription == null) ServiceAvatar(charge.name) else SubscriptionAvatar(subscription)
+            },
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
@@ -260,9 +270,13 @@ private fun ChargeCard(charge: Charge, onClick: () -> Unit, showDate: Boolean = 
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (showDate) {
-                        Spacer(Modifier.height(4.dp))
-                        SectionLabel(charge.date.shortLabel())
+                    if (today != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = charge.date.relativeLabel(today),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             },

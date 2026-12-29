@@ -1,9 +1,11 @@
 package lk.senevilabs.subztrack.features.dashboard
 
 import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.Charge
 import lk.senevilabs.subztrack.data.model.Loan
 import lk.senevilabs.subztrack.data.model.Subscription
 import lk.senevilabs.subztrack.data.model.UserSettings
+import lk.senevilabs.subztrack.data.model.chargesBetween
 import lk.senevilabs.subztrack.data.model.monthlySpendByCurrency
 import lk.senevilabs.subztrack.data.model.orderCurrencies
 import java.time.LocalDate
@@ -23,6 +25,10 @@ data class DashboardUiState(
     val filter: Category? = null,
     /** Active ones by next renewal, then paused ones. */
     val subscriptions: List<Subscription> = emptyList(),
+    /** Everything due from today to a week from now, loans included. */
+    val upcoming: List<Charge> = emptyList(),
+    /** Loans with a payment that should have been made already. */
+    val overdueLoans: List<Loan> = emptyList(),
     val today: LocalDate = LocalDate.now(),
 )
 
@@ -54,6 +60,8 @@ fun dashboardState(
         subscriptions = subscriptions
             .filter { activeFilter == null || it.category == activeFilter }
             .sortedWith(compareByDescending<Subscription> { it.isActive }.thenBy { it.nextRenewal(today) }),
+        upcoming = chargesBetween(subscriptions, openLoans, today, today.plusDays(7)),
+        overdueLoans = openLoans.filter { it.nextPaymentDate?.isBefore(today) == true },
         today = today,
     )
 }

@@ -25,9 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
 import lk.senevilabs.subztrack.data.model.Money
@@ -38,15 +41,14 @@ import lk.senevilabs.subztrack.ui.components.ChipRow
 import lk.senevilabs.subztrack.ui.components.EmptyState
 import lk.senevilabs.subztrack.ui.components.IconTile
 import lk.senevilabs.subztrack.ui.components.MediaRow
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
+import lk.senevilabs.subztrack.ui.theme.isDark
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 @Composable
 fun InsightsScreen(
@@ -61,9 +63,6 @@ fun InsightsScreen(
                 title = "Insights",
                 onProfileClick = onOpenProfile,
             )
-        }
-        item {
-            ScreenHeader(title = "Spending Insights", subtitle = "Where your money goes each month.")
         }
         if (state.isLoading) return@ScreenScaffold
         if (state.currencies.isEmpty()) {
@@ -147,6 +146,7 @@ private fun SummaryStat(label: String, value: String, modifier: Modifier = Modif
 
 @Composable
 private fun BreakdownCard(state: InsightsUiState) {
+    val colors = state.slices.associate { it.name to it.color.onChart() }
     SurfaceCard(contentPadding = PaddingValues(Dimens.SectionGap)) {
         Text(
             text = "Monthly Spend by Category",
@@ -166,7 +166,7 @@ private fun BreakdownCard(state: InsightsUiState) {
                 var startAngle = -90f
                 state.slices.forEach { slice ->
                     val sweep = 360f * slice.share
-                    drawArc(slice.color, startAngle, sweep, useCenter = false, style = stroke)
+                    drawArc(colors.getValue(slice.name), startAngle, sweep, useCenter = false, style = stroke)
                     startAngle += sweep
                 }
             }
@@ -183,6 +183,11 @@ private fun BreakdownCard(state: InsightsUiState) {
     }
 }
 
+/** The palette is tuned for white cards; on dark ones it needs more light. */
+@Composable
+private fun Color.onChart(): Color =
+    if (MaterialTheme.colorScheme.isDark) lerp(this, Color.White, 0.35f) else this
+
 @Composable
 private fun BreakdownItem(slice: CategorySlice, currency: String) {
     Row(
@@ -197,7 +202,7 @@ private fun BreakdownItem(slice: CategorySlice, currency: String) {
             modifier = Modifier
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(slice.color),
+                .background(slice.color.onChart()),
         )
         Spacer(Modifier.width(12.dp))
         Text(
@@ -294,6 +299,7 @@ private fun InsightCard(insight: Insight) {
                     )
                 }
             },
+            subtitleMaxLines = 3,
             trailing = {},
         )
     }

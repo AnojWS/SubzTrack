@@ -14,6 +14,9 @@ We move beyond flat UI by treating the screen as a physical composition of layer
 *   **Semantic Alert:** `error` (#b41340) - For cancellations or missed payments.
 *   **Neutral Text:** `on_surface` (#2c2f30) - Deep charcoal, never pure black, for a softer optical ink.
 
+### Dark theme
+The tiers keep their meaning and get lighter as they come forward: base `#111416`, card `#1B1F22`, section and field `#23282C`. `primary` becomes the paler `#A9BCFF` so it stays readable as text. The CTA gradient is the same in both themes. Values live in `Color.kt`.
+
 ### The "No-Line" Rule
 **Borders are prohibited for sectioning.** To separate a subscription list from a summary card, you must use a background shift. 
 *   Place a `surface_container_lowest` (#ffffff) card atop a `surface_container_low` (#eff1f2) background. 

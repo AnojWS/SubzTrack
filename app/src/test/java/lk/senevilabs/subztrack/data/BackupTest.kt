@@ -16,7 +16,7 @@ import java.time.LocalDate
 class BackupTest {
     private val day = LocalDate.of(2024, 2, 29)
     private val subscription = Subscription(
-        1, "Café \"TV\"", "Plan", 1999, "LKR", BillingCycle.ANNUALLY, day, Category.MISC, -1, false,
+        1, "Café \"TV\"", "Plan", 1999, "LKR", BillingCycle.ANNUALLY, day, Category.MISC, -1, false, "TV",
     )
     private val loan = Loan(
         2, "Car", "Bank", LoanType.VEHICLE, 1_200_000, "USD", 900, 36, 38_160, day,
@@ -39,6 +39,13 @@ class BackupTest {
     }
 
     @Test
+    fun `files from before icons could be customised still load`() {
+        val old = backup.toJson().lines().filterNot { "\"badge\"" in it }.joinToString("\n")
+            .replace("\"isActive\": false,", "\"isActive\": false")
+        assertEquals(backup.copy(subscriptions = listOf(subscription.copy(badge = null))), Backup.parse(old))
+    }
+
+    @Test
     fun `files that are not valid backups are rejected`() {
         listOf("", "hello", "{}", "[]", backup.toJson().dropLast(5)).forEach { assertNull(it, Backup.parse(it)) }
         listOf(
@@ -48,6 +55,7 @@ class BackupTest {
             backup.copy(subscriptions = listOf(subscription.copy(name = " "))),
             backup.copy(subscriptions = listOf(subscription.copy(amountCents = Long.MAX_VALUE))),
             backup.copy(subscriptions = listOf(subscription.copy(firstBillingDate = LocalDate.MIN))),
+            backup.copy(subscriptions = listOf(subscription.copy(badge = "long"))),
             backup.copy(loans = listOf(loan.copy(termMonths = 0))),
             backup.copy(loans = listOf(loan.copy(annualRateBps = -1))),
             backup.copy(loans = listOf(loan.copy(payments = listOf(LoanPayment(1, 2, day, 0))))),

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -40,25 +40,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import lk.senevilabs.subztrack.BuildConfig
 import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.ThemeMode
 import lk.senevilabs.subztrack.data.model.UserSettings
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.ConfirmDialog
 import lk.senevilabs.subztrack.ui.components.CurrencyDialog
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
+import lk.senevilabs.subztrack.ui.components.SegmentedToggle
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
 import lk.senevilabs.subztrack.ui.components.TextInputDialog
 import lk.senevilabs.subztrack.ui.theme.Dimens
-import lk.senevilabs.subztrack.ui.theme.GhostBorder
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
+import lk.senevilabs.subztrack.ui.theme.ghostBorder
 import java.time.LocalDate
 
 private enum class OpenDialog { NAME, CURRENCY, BUDGET, IMPORT, CLEAR, PRIVACY }
@@ -69,6 +69,7 @@ fun SettingsScreen(
     onNameChange: (String) -> Unit,
     onCurrencyChange: (String) -> Unit,
     onBudgetChange: (Long) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
     onRemindersChange: (Boolean) -> Unit,
     onExport: (Uri) -> Unit,
     onImport: (Uri) -> Unit,
@@ -90,18 +91,19 @@ fun SettingsScreen(
         item {
             AppTopBar(
                 title = "Settings",
-                navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                navigationContentDescription = "Back",
-                onNavigationClick = onBack,
-                onProfileClick = { /* Already on the profile screen. */ },
+                onBack = onBack,
             )
         }
         item {
-            ScreenHeader(
-                title = state.settings.name.ifBlank { "Settings" },
-                subtitle = "Everything stays on this device. No account needed.",
+            Text(
+                text = "Everything stays on this device. No account needed.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        item { SettingsSectionLabel("APPEARANCE") }
+        item { SegmentedToggle(ThemeMode.entries, state.theme, { it.label }, onThemeChange) }
 
         item { SettingsSectionLabel("PROFILE") }
         item {
@@ -160,15 +162,7 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            SectionLabel(
-                text = "PROUDLY CURATED FOR DIGITAL EFFICIENCY",
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp),
-            )
-        }
+        item { Spacer(Modifier.height(Dimens.SectionGap)) }
     }
 
     when (dialog) {
@@ -242,18 +236,18 @@ private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun SettingsSectionLabel(text: String) {
-    SectionLabel(text = text, modifier = Modifier.padding(vertical = Dimens.ItemGap))
+    SectionLabel(text = text, modifier = Modifier.padding(top = Dimens.SectionGap, bottom = 12.dp))
 }
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    SurfaceCard(shape = MaterialTheme.shapes.medium, content = content)
+    SurfaceCard(contentPadding = PaddingValues(horizontal = Dimens.CardPadding, vertical = 6.dp), content = content)
 }
 
 /** Ghost border, the only sanctioned line in the system (DESIGN.md section 4). */
 @Composable
 private fun SettingsDivider() {
-    HorizontalDivider(color = GhostBorder, thickness = 1.dp)
+    HorizontalDivider(color = MaterialTheme.colorScheme.ghostBorder, thickness = 1.dp)
 }
 
 @Composable
@@ -268,7 +262,7 @@ private fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 20.dp),
+            .padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -339,12 +333,21 @@ private fun Context.openNotificationSettings() {
     startActivity(intent)
 }
 
+private val ThemeMode.label: String
+    get() = when (this) {
+        ThemeMode.SYSTEM -> "System"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.DARK -> "Dark"
+    }
+
 private const val PrivacyText =
     "SubzTrack has no accounts, no ads and no tracking, and it cannot access the internet.\n\n" +
         "What you enter is stored only on this device. It leaves the device only if you export " +
         "a file or move your apps to a new phone.\n\n" +
         "Use Delete all data, or uninstall the app, to remove your subscriptions and loans.\n\n" +
-        "Loan figures are estimates. Your lender's figures are the ones that count."
+        "Loan figures are estimates. Your lender's figures are the ones that count.\n\n" +
+        "Logos belong to their owners and are shown only so you can recognise a service. " +
+        "SubzTrack is not connected to them."
 
 @Preview(showBackground = true)
 @Composable
@@ -352,7 +355,7 @@ private fun PreviewSettings() {
     SubzTrackTheme {
         SettingsScreen(
             state = SettingsUiState(UserSettings(name = "Sam", budgetCents = 15000)),
-            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onRemindersChange = {},
+            onNameChange = {}, onCurrencyChange = {}, onBudgetChange = {}, onThemeChange = {}, onRemindersChange = {},
             onExport = {}, onImport = {}, onClear = {}, onBack = {},
         )
     }

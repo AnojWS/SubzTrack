@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +37,6 @@ import lk.senevilabs.subztrack.ui.components.FilledTextField
 import lk.senevilabs.subztrack.ui.components.GhostButton
 import lk.senevilabs.subztrack.ui.components.GradientButton
 import lk.senevilabs.subztrack.ui.components.ProgressMeter
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
@@ -58,7 +57,6 @@ fun LoanDetailScreen(
     onDeletePayment: (Long) -> Unit,
     onEdit: () -> Unit,
     onBack: () -> Unit,
-    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var addingExtra by rememberSaveable { mutableStateOf(false) }
@@ -66,20 +64,18 @@ fun LoanDetailScreen(
     ScreenScaffold(modifier = modifier) {
         item {
             AppTopBar(
-                title = "Loans",
-                navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                navigationContentDescription = "Back",
-                onNavigationClick = onBack,
-                onProfileClick = onOpenProfile,
+                title = state.loan?.name.orEmpty(),
+                onBack = onBack,
             )
         }
         val loan = state.loan ?: return@ScreenScaffold
 
         item {
-            ScreenHeader(
-                eyebrow = loan.type.label.uppercase(),
-                title = loan.name,
-                subtitle = loan.lender.ifBlank { null },
+            Text(
+                text = listOf(loan.type.label, loan.lender).filter { it.isNotBlank() }.joinToString(" • "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = Dimens.ItemGap),
             )
         }
         item { BalanceCard(loan) }
@@ -303,7 +299,7 @@ private fun PreviewLoanDetail() {
         LoanDetailScreen(
             state = loanDetailState(loan, "50", today),
             onExtraInputChange = {}, onMarkPaid = {}, onAddExtraPayment = {}, onDeletePayment = {},
-            onEdit = {}, onBack = {}, onOpenProfile = {},
+            onEdit = {}, onBack = {},
         )
     }
 }

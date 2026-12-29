@@ -2,8 +2,11 @@ package lk.senevilabs.subztrack.features.add_subscription
 
 import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.KnownService
 import lk.senevilabs.subztrack.data.model.Money
+import lk.senevilabs.subztrack.data.model.ServiceCatalog
 import lk.senevilabs.subztrack.data.model.Subscription
+import lk.senevilabs.subztrack.data.model.initialOf
 import java.time.LocalDate
 
 data class SubscriptionFormUiState(
@@ -17,11 +20,27 @@ data class SubscriptionFormUiState(
     val category: Category = Category.ENTERTAINMENT,
     val colorArgb: Int? = null,
     val isActive: Boolean = true,
+    /** Null shows the logo, or the initial. Empty while the user is replacing the letters. */
+    val badge: String? = null,
     /** Errors stay hidden until the first attempt to save. */
     val showErrors: Boolean = false,
     val isDone: Boolean = false,
 ) {
     val isEditing: Boolean get() = id != 0L
+
+    /** The recognised service, if any. */
+    val service: KnownService? get() = ServiceCatalog.find(name)
+    val hasLogo: Boolean get() = service?.logoPath != null
+    val suggestions: List<KnownService>
+        get() = if (service == null) ServiceCatalog.suggest(name) else emptyList()
+
+    /** Typing a name we know also picks its category. */
+    fun withName(name: String) =
+        copy(name = name, category = ServiceCatalog.find(name)?.category ?: category)
+
+    fun withService(service: KnownService) =
+        copy(name = service.name, category = service.category, badge = null, colorArgb = null)
+
     val nameError: String? get() = if (name.isBlank()) "Enter a name" else null
     val amountError: String?
         get() = if ((Money.parseCents(amount) ?: 0) <= 0) "Enter an amount such as 9.99" else null
@@ -40,6 +59,7 @@ data class SubscriptionFormUiState(
             category = category,
             colorArgb = colorArgb,
             isActive = isActive,
+            badge = badge?.let { it.trim().ifEmpty { if (hasLogo) initialOf(name) else null } },
         )
     }
 }
@@ -55,17 +75,5 @@ fun Subscription.toForm() = SubscriptionFormUiState(
     category = category,
     colorArgb = colorArgb,
     isActive = isActive,
+    badge = badge,
 )
-
-/** Shortcuts that fill in the name, category and tile colour. */
-enum class Provider(val label: String, val category: Category, val color: Long) {
-    NETFLIX("Netflix", Category.ENTERTAINMENT, 0xFF000000),
-    SPOTIFY("Spotify", Category.ENTERTAINMENT, 0xFF1DB954),
-    YOUTUBE("YouTube Premium", Category.ENTERTAINMENT, 0xFFCC0000),
-    DISNEY("Disney+", Category.ENTERTAINMENT, 0xFF113CCF),
-    ADOBE("Adobe Creative Cloud", Category.SOFTWARE, 0xFF231F20),
-    MICROSOFT("Microsoft 365", Category.SOFTWARE, 0xFFD83B01),
-    GOOGLE_ONE("Google One", Category.SOFTWARE, 0xFF1A73E8),
-    INTERNET("Internet", Category.UTILITIES, 0xFF0090B4),
-    MOBILE("Mobile plan", Category.UTILITIES, 0xFF0090B4),
-}

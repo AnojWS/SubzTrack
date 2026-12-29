@@ -1,16 +1,16 @@
 package lk.senevilabs.subztrack.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 /**
- * Kinetic Minimalist is a light-only system — DESIGN.md defines no dark palette, and the
- * screens were already hardcoded light. Dynamic color is deliberately off: it was tinting
- * the bottom navigation bar with the user's wallpaper while every screen above it stayed
- * electric blue. Add a darkColorScheme here once a dark palette is specced.
+ * Dynamic color is deliberately off: it tinted the bottom navigation bar with the user's
+ * wallpaper while every screen above it stayed electric blue.
  */
-private val KineticColorScheme = lightColorScheme(
+private val LightColors = lightColorScheme(
     primary = Primary,
     onPrimary = OnPrimary,
     primaryContainer = PrimaryContainer,
@@ -45,10 +45,38 @@ private val KineticColorScheme = lightColorScheme(
     outlineVariant = OutlineVariant,
 )
 
+private val DarkColors = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnSurface,
+    secondary = DarkPrimary,
+    onSecondary = DarkOnPrimary,
+    secondaryContainer = DarkPrimaryTint,
+    onSecondaryContainer = DarkPrimary,
+    error = DarkError,
+    onError = DarkErrorContainer,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkError,
+    background = DarkSurfaceBase,
+    onBackground = DarkOnSurface,
+    surface = DarkSurfaceBase,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceContainerHigh,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceContainerLowest = DarkSurfaceContainerLowest,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
+    outline = DarkOutlineVariant,
+    outlineVariant = DarkOutlineVariant,
+)
+
 @Composable
-fun SubzTrackTheme(content: @Composable () -> Unit) {
+fun SubzTrackTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = KineticColorScheme,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = Typography,
         shapes = AppShapes,
         content = content,

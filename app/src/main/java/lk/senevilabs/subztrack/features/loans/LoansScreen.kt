@@ -20,7 +20,6 @@ import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.EmptyState
 import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ProgressMeter
-import lk.senevilabs.subztrack.ui.components.ScreenHeader
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
 import lk.senevilabs.subztrack.ui.components.ServiceAvatar
@@ -44,7 +43,7 @@ fun LoansScreen(
         contentPadding = PaddingValues(
             start = Dimens.ScreenGutter,
             end = Dimens.ScreenGutter,
-            top = 40.dp,
+            top = Dimens.ItemGap,
             bottom = 96.dp, // clears the floating action button
         ),
         floatingActionButton = { AddFab("Add Loan", onAddLoan) },
@@ -53,12 +52,6 @@ fun LoansScreen(
             AppTopBar(
                 title = "Loans",
                 onProfileClick = onOpenProfile,
-            )
-        }
-        item {
-            ScreenHeader(
-                title = "Your Loans",
-                subtitle = "Track what you owe and when it ends.",
             )
         }
         if (state.isLoading) return@ScreenScaffold
@@ -91,7 +84,7 @@ fun LoansScreen(
             }
         }
         items(state.loans, key = { it.id }) { loan ->
-            Spacer(Modifier.height(Dimens.ItemGap))
+            Spacer(Modifier.height(12.dp))
             LoanCard(loan = loan, today = state.today, onClick = { onOpenLoan(loan.id) })
         }
     }
@@ -112,7 +105,7 @@ private fun LoanCard(
             title = loan.name,
             subtitle = loan.lender.ifBlank { loan.type.label },
             titleStyle = MaterialTheme.typography.titleMedium,
-            leading = { ServiceAvatar(name = loan.name, color = MaterialTheme.colorScheme.primary) },
+            leading = { ServiceAvatar(name = loan.name) },
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(

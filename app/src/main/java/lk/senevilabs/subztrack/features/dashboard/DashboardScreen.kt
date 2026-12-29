@@ -2,26 +2,26 @@ package lk.senevilabs.subztrack.features.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import lk.senevilabs.subztrack.data.model.BillingCycle
 import lk.senevilabs.subztrack.data.model.Category
+import lk.senevilabs.subztrack.data.model.Charge
+import lk.senevilabs.subztrack.data.model.Loan
 import lk.senevilabs.subztrack.data.model.Money
 import lk.senevilabs.subztrack.data.model.Subscription
 import lk.senevilabs.subztrack.data.model.UserSettings
@@ -29,15 +29,16 @@ import lk.senevilabs.subztrack.ui.components.AddFab
 import lk.senevilabs.subztrack.ui.components.AppTopBar
 import lk.senevilabs.subztrack.ui.components.ChipRow
 import lk.senevilabs.subztrack.ui.components.EmptyState
+import lk.senevilabs.subztrack.ui.components.IconTile
 import lk.senevilabs.subztrack.ui.components.MediaRow
 import lk.senevilabs.subztrack.ui.components.ProgressMeter
 import lk.senevilabs.subztrack.ui.components.ScreenScaffold
 import lk.senevilabs.subztrack.ui.components.SectionLabel
-import lk.senevilabs.subztrack.ui.components.ServiceAvatar
+import lk.senevilabs.subztrack.ui.components.SubscriptionAvatar
 import lk.senevilabs.subztrack.ui.components.SurfaceCard
 import lk.senevilabs.subztrack.ui.components.color
 import lk.senevilabs.subztrack.ui.components.label
-import lk.senevilabs.subztrack.ui.components.shortLabel
+import lk.senevilabs.subztrack.ui.components.relativeLabel
 import lk.senevilabs.subztrack.ui.theme.Dimens
 import lk.senevilabs.subztrack.ui.theme.SubzTrackTheme
 import java.time.LocalDate
@@ -49,6 +50,7 @@ fun DashboardScreen(
     onAddSubscription: () -> Unit,
     onOpenSubscription: (Long) -> Unit,
     onOpenLoans: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -57,14 +59,14 @@ fun DashboardScreen(
         contentPadding = PaddingValues(
             start = Dimens.ScreenGutter,
             end = Dimens.ScreenGutter,
-            top = 40.dp,
+            top = Dimens.ItemGap,
             bottom = 96.dp, // clears the floating action button
         ),
         floatingActionButton = { AddFab("Add Subscription", onAddSubscription) },
     ) {
         item {
             AppTopBar(
-                title = "Subscriptions",
+                title = "Your month",
                 onProfileClick = onOpenProfile,
             )
         }
@@ -72,21 +74,32 @@ fun DashboardScreen(
 
         if (state.totals.isNotEmpty()) {
             item {
-                Spacer(Modifier.height(Dimens.SectionGap))
                 TotalSpendCard(state.totals, state.budgetCents, onOpenLoans)
             }
         }
+        if (state.overdueLoans.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(12.dp))
+                OverdueCard(state.overdueLoans, onOpenLoans)
+            }
+        }
+        if (state.upcoming.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(12.dp))
+                UpcomingCard(state.upcoming, state.today, onOpenCalendar)
+            }
+        }
         item {
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(if (state.totals.isEmpty()) 0.dp else Dimens.SectionGap))
             Text(
-                text = "Your Subscriptions",
-                style = MaterialTheme.typography.headlineSmall,
+                text = "Subscriptions",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
         if (state.categories.size > 1) {
             item {
-                Spacer(Modifier.height(Dimens.ItemGap))
+                Spacer(Modifier.height(12.dp))
                 ChipRow(
                     options = listOf(null) + state.categories,
                     selected = state.filter,
@@ -105,7 +118,7 @@ fun DashboardScreen(
             }
         }
         items(state.subscriptions, key = { it.id }) { subscription ->
-            Spacer(Modifier.height(Dimens.ItemGap))
+            Spacer(Modifier.height(8.dp))
             SubscriptionCard(
                 subscription = subscription,
                 today = state.today,
@@ -129,10 +142,10 @@ private fun TotalSpendCard(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLarge,
-        contentPadding = PaddingValues(Dimens.SectionGap),
+        contentPadding = PaddingValues(Dimens.CardPadding),
     ) {
-        SectionLabel("TOTAL MONTHLY SPEND")
-        Spacer(Modifier.height(8.dp))
+        SectionLabel("TOTAL PER MONTH")
+        Spacer(Modifier.height(4.dp))
         Text(
             text = amount,
             // The hero size only has room for short amounts such as "$124.50".
@@ -153,15 +166,17 @@ private fun TotalSpendCard(
         }
 
         if (budgetCents != null) {
-            Spacer(Modifier.height(Dimens.SectionGap))
+            Spacer(Modifier.height(12.dp))
             BudgetMeter(main.totalCents, budgetCents, main.currency)
         }
 
-        Spacer(Modifier.height(Dimens.SectionGap))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpendPart("SUBSCRIPTIONS", totals.map { it.currency to it.subscriptionCents }, Modifier.weight(1f))
-            SpendPart("LOANS", totals.map { it.currency to it.loanCents }, Modifier.weight(1f), onOpenLoans)
+        // Without loans the split would only repeat the total.
+        if (totals.any { it.loanCents > 0 }) {
+            Spacer(Modifier.height(Dimens.ItemGap))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SpendPart("SUBSCRIPTIONS", totals.map { it.currency to it.subscriptionCents }, Modifier.weight(1f))
+                SpendPart("LOANS", totals.map { it.currency to it.loanCents }, Modifier.weight(1f), onOpenLoans)
+            }
         }
     }
 }
@@ -183,7 +198,7 @@ private fun BudgetMeter(spentCents: Long, budgetCents: Long, currency: String) {
             color = if (left >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(8.dp))
     ProgressMeter((spentCents.toDouble() / budgetCents).toFloat())
 }
 
@@ -198,7 +213,7 @@ private fun SpendPart(
         modifier = modifier,
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        contentPadding = PaddingValues(Dimens.ItemGap),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
         SectionLabel(label)
         val spent = amounts.filter { (_, cents) -> cents > 0 }.ifEmpty { amounts.take(1) }
@@ -213,6 +228,58 @@ private fun SpendPart(
     }
 }
 
+/** The week ahead in one line; the calendar has the rest. */
+@Composable
+private fun UpcomingCard(charges: List<Charge>, today: LocalDate, onClick: () -> Unit) {
+    val next = charges.first()
+    val totals = charges.groupBy { it.currency }
+        .map { (currency, group) -> Money.format(group.sumOf { it.amountCents }, currency) }
+    SurfaceCard(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        MediaRow(
+            title = if (charges.size == 1) "1 payment in 7 days" else "${charges.size} payments in 7 days",
+            subtitle = "Next: ${next.name}, ${next.date.relativeLabel(today).lowercase()}",
+            leading = {
+                IconTile(
+                    icon = Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    background = MaterialTheme.colorScheme.surfaceContainerLowest,
+                )
+            },
+            trailing = {
+                Column(horizontalAlignment = Alignment.End) {
+                    totals.forEach {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun OverdueCard(loans: List<Loan>, onClick: () -> Unit) {
+    SurfaceCard(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        Text(
+            text = if (loans.size == 1) "${loans.single().name} payment is overdue" else "${loans.size} loan payments are overdue",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
 @Composable
 private fun SubscriptionCard(
     subscription: Subscription,
@@ -220,46 +287,36 @@ private fun SubscriptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SurfaceCard(modifier = modifier, onClick = onClick) {
+    val renewal = subscription.nextRenewal(today)
+    SurfaceCard(modifier = modifier, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         MediaRow(
             title = subscription.name,
             subtitle = subscription.plan.ifBlank { subscription.category.label },
-            titleStyle = MaterialTheme.typography.titleMedium,
             titleColor = if (subscription.isActive) {
                 MaterialTheme.colorScheme.onSurface
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            leading = {
-                ServiceAvatar(
-                    name = subscription.name,
-                    color = subscription.colorArgb?.let { Color(it) } ?: subscription.category.color,
-                    size = 56.dp,
-                )
-            },
+            leading = { SubscriptionAvatar(subscription) },
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = Money.format(subscription.amountCents, subscription.currency) +
                             if (subscription.cycle == BillingCycle.ANNUALLY) "/yr" else "",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        SectionLabel(
-                            if (subscription.isActive) {
-                                subscription.nextRenewal(today).shortLabel()
-                            } else {
-                                "PAUSED"
-                            }
-                        )
-                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (subscription.isActive) renewal.relativeLabel(today) else "Paused",
+                        style = MaterialTheme.typography.bodySmall,
+                        // Only what is close stands out.
+                        color = if (subscription.isActive && renewal.isBefore(today.plusDays(4))) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
                 }
             },
         )
@@ -280,7 +337,7 @@ private fun PreviewDashboard() {
                 emptyList(), UserSettings(budgetCents = 5000), null, today,
             ),
             onFilterChange = {}, onAddSubscription = {}, onOpenSubscription = {},
-            onOpenLoans = {}, onOpenProfile = {},
+            onOpenLoans = {}, onOpenCalendar = {}, onOpenProfile = {},
         )
     }
 }

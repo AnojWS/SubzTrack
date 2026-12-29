@@ -10,6 +10,7 @@ import lk.senevilabs.subztrack.ui.theme.CategoryUtilities
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 
 val Category.label: String
     get() = when (this) {
@@ -39,6 +40,15 @@ val LoanType.label: String
 
 /** "OCT 12" */
 fun LocalDate.shortLabel(): String = format(DateTimeFormatter.ofPattern("MMM d")).uppercase()
+
+/** "Today", "Tomorrow", "In 5 days", then "Oct 12", with the year only when it is far off. */
+fun LocalDate.relativeLabel(today: LocalDate): String = when (val days = ChronoUnit.DAYS.between(today, this)) {
+    0L -> "Today"
+    1L -> "Tomorrow"
+    in 2L..7L -> "In $days days"
+    in 8L..300L -> format(DateTimeFormatter.ofPattern("MMM d"))
+    else -> format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+}
 
 /** Localised, e.g. "Oct 12, 2026". */
 fun LocalDate.fullLabel(): String = format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))

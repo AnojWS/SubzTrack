@@ -1,19 +1,18 @@
 package lk.senevilabs.subztrack.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
+import lk.senevilabs.subztrack.ui.components.AppIcons
 
 /**
  * Every reachable screen. Route strings are load-bearing and must not change.
  *
- * [inBottomBar] keeps SETTINGS out of the five-tab bar while still giving it a real
- * route — it is reached from the profile avatar in the top bar.
+ * [inBottomBar] is false for screens opened from a tab: ADDSUB from the add button and
+ * SETTINGS from the profile avatar.
  */
 enum class Destination(
     val route: String,
@@ -22,11 +21,11 @@ enum class Destination(
     val contentDescription: String,
     val inBottomBar: Boolean = true,
 ) {
-    DASHBOARD("dashboard", "Dashboard", Icons.Default.Info, "Dashboard"),
-    ADDSUB("addsub", "AddSub", Icons.Default.Add, "Add Subscription"),
-    LOANS("loans", "Loans", Icons.AutoMirrored.Filled.List, "Loans"),
+    DASHBOARD("dashboard", "Home", Icons.Default.Home, "Home"),
+    ADDSUB("addsub", "Add", Icons.Default.Add, "Add subscription", inBottomBar = false),
+    LOANS("loans", "Loans", AppIcons.Wallet, "Loans"),
     CALENDAR("calendar", "Calendar", Icons.Default.DateRange, "Calendar"),
-    INSIGHTS("insights", "Insights", Icons.Default.CheckCircle, "Insights"),
+    INSIGHTS("insights", "Insights", AppIcons.BarChart, "Insights"),
     SETTINGS("settings", "Settings", Icons.Default.Settings, "Settings", inBottomBar = false),
     ;
 
